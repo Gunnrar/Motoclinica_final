@@ -1,0 +1,6 @@
+{
+  "name": "MotoClinica",
+  "description": "A capstone thesis web platform for automatic scooter maintenance hobbyists in the Philippines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
