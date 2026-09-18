@@ -38,9 +38,9 @@ const SAMPLE_FIX_CARDS: FixCardData[] = [
     skill_level: 'intermediate',
     tools_needed: '8mm, 10mm, 17mm, 19mm T-wrenches, Flywheel/Clutch holder tool, Brake cleaner, Clean lint-free rags',
     parts_needed: 'Replacement V-Belt, Roller weights (Flyball set), Slider pieces, High-temp CVT grease',
-    video_url: 'https://www.youtube.com/embed/5F7yEw_bYgA',
+    video_url: 'https://www.youtube.com/embed/c5QHteMINFA',
     video_duration: '14:20',
-    video_channel: 'Scooter Garage PH & Teardown Lab',
+    video_channel: 'Scooter Garage & Teardown Lab PH',
     photo_steps: [
       { step: 1, title: 'Casing Disassembly', caption: 'Remove air filter housing bolts, then extract all 8mm bolts holding the external CVT aluminum cover.', timestamp: '01:15' },
       { step: 2, title: 'Drive Face & Clutch Bell Removal', caption: 'Secure front pulley with holder tool to loosen 17mm nut. Repeat for rear clutch bell with 19mm.', timestamp: '04:30' },

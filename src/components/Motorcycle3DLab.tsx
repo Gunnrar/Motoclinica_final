@@ -12,7 +12,10 @@ import {
   ChevronRight,
   Info,
   Layers,
-  Lightbulb
+  Lightbulb,
+  Video,
+  ExternalLink,
+  X
 } from 'lucide-react';
 
 export interface ShowroomFeature {
@@ -112,6 +115,7 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
   const [bodyColor, setBodyColor] = useState<'matte_red' | 'pearl_white' | 'matte_black'>('matte_red');
   const [cameraPreset, setCameraPreset] = useState<'side_profile_right' | 'side_profile_left' | 'front_three_quarter' | 'rear_three_quarter' | 'front_fascia'>('side_profile_right');
   const [showFeaturePins, setShowFeaturePins] = useState<boolean>(true);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState<boolean>(false);
 
   // Three.js instances refs
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -1541,10 +1545,19 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
               setIsRotating(false);
               applyCameraPreset('side_profile_right');
             }}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-sm"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Side Profile View
+            Side Profile
+          </button>
+
+          {/* Embedded YouTube CVT Video Button */}
+          <button
+            onClick={() => setIsVideoModalOpen(true)}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white transition-all shadow-md hover:shadow-rose-600/30"
+          >
+            <Video className="w-3.5 h-3.5" />
+            Watch CVT Video
           </button>
         </div>
       </div>
@@ -1709,16 +1722,102 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
                 <span className="font-semibold text-slate-300">Exterior Finish:</span>
                 <span>Fully paneled OEM bodywork &bull; No exposed engine cuts &bull; Showroom condition</span>
               </div>
-              <button
-                onClick={() => applyCameraPreset(activeFeature.cameraPreset)}
-                className="text-rose-400 hover:text-rose-300 font-semibold flex items-center gap-1 transition-colors"
-              >
-                Focus Camera View &rarr;
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setIsVideoModalOpen(true)}
+                  className="text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1.5 transition-colors"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  Watch CVT Cleaning Video
+                </button>
+                <button
+                  onClick={() => applyCameraPreset(activeFeature.cameraPreset)}
+                  className="text-rose-400 hover:text-rose-300 font-semibold flex items-center gap-1 transition-colors"
+                >
+                  Focus Camera View &rarr;
+                </button>
+              </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* Embedded YouTube CVT Video Teardown Modal */}
+      {isVideoModalOpen && (
+        <div 
+          className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 sm:p-6"
+          onClick={() => setIsVideoModalOpen(false)}
+        >
+          <div 
+            className="bg-slate-900 border border-slate-700 w-full max-w-3xl rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-rose-600/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+                  <Video className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white leading-tight">
+                    CVT Cleaning & Inspection Guide
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Honda Click 125i &bull; Embedded YouTube Video
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <a
+                  href="https://www.youtube.com/watch?v=c5QHteMINFA"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-slate-400 hover:text-white flex items-center gap-1 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded-md transition-colors"
+                >
+                  Open in YouTube <ExternalLink className="w-3 h-3" />
+                </a>
+                <button
+                  onClick={() => setIsVideoModalOpen(false)}
+                  className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                  aria-label="Close modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* 16:9 YouTube Video Embed */}
+            <div className="relative w-full bg-black" style={{ paddingBottom: '56.25%' }}>
+              <iframe
+                className="absolute top-0 left-0 w-full h-full"
+                src="https://www.youtube.com/embed/c5QHteMINFA?autoplay=1&rel=0&modestbranding=1"
+                title="CVT Cleaning and Maintenance Video"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            </div>
+
+            {/* Modal Footer / Navigation to Full Fix Card */}
+            <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="text-slate-400">
+                Addresses take-off shuddering, belt slip, and roller wear.
+              </span>
+              {onOpenFixCard && (
+                <button
+                  onClick={() => {
+                    setIsVideoModalOpen(false);
+                    onOpenFixCard(1);
+                  }}
+                  className="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-3 py-1.5 rounded-md flex items-center gap-1 transition-colors"
+                >
+                  Open Complete Step-by-Step Fix Card &rarr;
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
