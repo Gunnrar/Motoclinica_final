@@ -12,6 +12,18 @@ export interface MotorcycleModelBuildResult {
 }
 
 /**
+ * Recursively tags an Object3D hierarchy with a partId identifier in userData.
+ * Enables interactive raycast part selection in the 3D showroom.
+ */
+function tagPart<T extends THREE.Object3D>(obj: T, partId: string): T {
+  obj.userData = { ...obj.userData, partId };
+  obj.traverse((child) => {
+    child.userData = { ...child.userData, partId };
+  });
+  return obj;
+}
+
+/**
  * Builds the complete 3D motorcycle model assembly with realistic chassis,
  * fuel tank, engine, swingarm, forks, wheels, cockpit, and lighting.
  */
@@ -32,13 +44,16 @@ export function buildMotorcycleModel(
   // ==========================================
   // 1. FRONT WHEEL & BRAKE ASSEMBLY
   // ==========================================
-  const frontWheel = buildAlloyWheel(true, materials);
+  const frontWheel = tagPart(buildAlloyWheel(true, materials), 'front_wheel');
   frontWheel.position.set(FRONT_X, AXLE_Y, 0);
   scooterGroup.add(frontWheel);
 
-  const frontAxleBolt = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.022, 0.022, 0.42, 12),
-    materials.chromeMat
+  const frontAxleBolt = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, 0.42, 12),
+      materials.chromeMat
+    ),
+    'front_wheel'
   );
   frontAxleBolt.rotation.x = Math.PI / 2;
   frontAxleBolt.position.set(FRONT_X, AXLE_Y, 0);
@@ -64,21 +79,27 @@ export function buildMotorcycleModel(
     discGroup.add(bolt);
   }
   discGroup.position.set(FRONT_X, AXLE_Y, -0.09);
-  scooterGroup.add(discGroup);
+  scooterGroup.add(tagPart(discGroup, 'front_brake'));
 
   // Nissin Hydraulic Caliper
-  const caliper = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.16, 0.09),
-    materials.caliperMat
+  const caliper = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.16, 0.09),
+      materials.caliperMat
+    ),
+    'front_brake'
   );
   caliper.position.set(FRONT_X + 0.10, AXLE_Y + 0.13, -0.11);
   caliper.rotation.z = -0.42;
   scooterGroup.add(caliper);
 
   // Front Mudguard Fender (motorcycle-style hugger)
-  const frontFenderMotorcycle = new THREE.Mesh(
-    new THREE.TorusGeometry(0.475, 0.045, 12, 48, Math.PI * 0.82),
-    materials.bodyPaintMat
+  const frontFenderMotorcycle = tagPart(
+    new THREE.Mesh(
+      new THREE.TorusGeometry(0.475, 0.045, 12, 48, Math.PI * 0.82),
+      materials.bodyPaintMat
+    ),
+    'front_wheel'
   );
   frontFenderMotorcycle.position.set(FRONT_X, AXLE_Y, 0);
   frontFenderMotorcycle.rotation.z = -0.09;
@@ -90,21 +111,27 @@ export function buildMotorcycleModel(
   // ==========================================
   // 2. REAR WHEEL & REAR BRAKE
   // ==========================================
-  const rearWheel = buildAlloyWheel(false, materials);
+  const rearWheel = tagPart(buildAlloyWheel(false, materials), 'rear_wheel');
   rearWheel.position.set(REAR_X, AXLE_Y, 0);
   scooterGroup.add(rearWheel);
 
-  const rearAxleBolt = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.024, 0.024, 0.54, 12),
-    materials.chromeMat
+  const rearAxleBolt = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.54, 12),
+      materials.chromeMat
+    ),
+    'rear_wheel'
   );
   rearAxleBolt.rotation.x = Math.PI / 2;
   rearAxleBolt.position.set(REAR_X, AXLE_Y, 0);
   scooterGroup.add(rearAxleBolt);
 
-  const rearHub = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.115, 0.115, 0.28, 24),
-    materials.brakeRotorMat
+  const rearHub = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.115, 0.115, 0.28, 24),
+      materials.brakeRotorMat
+    ),
+    'rear_wheel'
   );
   rearHub.rotation.x = Math.PI / 2;
   rearHub.position.set(REAR_X, AXLE_Y, -0.13);
@@ -137,21 +164,27 @@ export function buildMotorcycleModel(
     );
     forkGroup.add(lower);
   }
-  scooterGroup.add(forkGroup);
+  scooterGroup.add(tagPart(forkGroup, 'front_fork'));
 
-  const tripleClampMoto = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.075, 0.42),
-    materials.brushedAlloyMat
+  const tripleClampMoto = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.075, 0.42),
+      materials.brushedAlloyMat
+    ),
+    'front_fork'
   );
   tripleClampMoto.position.set(FRONT_X - 0.03, 1.27, 0);
   tripleClampMoto.castShadow = true;
   scooterGroup.add(tripleClampMoto);
 
-  const steeringStem = addCylinderBetween(
-    new THREE.Vector3(FRONT_X - 0.03, 1.18, 0),
-    new THREE.Vector3(FRONT_X - 0.12, 1.48, 0),
-    0.035,
-    materials.darkTrimMat
+  const steeringStem = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(FRONT_X - 0.03, 1.18, 0),
+      new THREE.Vector3(FRONT_X - 0.12, 1.48, 0),
+      0.035,
+      materials.darkTrimMat
+    ),
+    'front_fork'
   );
   scooterGroup.add(steeringStem);
 
@@ -169,7 +202,7 @@ export function buildMotorcycleModel(
     [0.18, 1.00],
     [0.55, 1.02]
   ];
-  const tank = makeSidePanel(tankProfile, 0.54, 0, materials.bodyPaintMat, 0.075);
+  const tank = tagPart(makeSidePanel(tankProfile, 0.54, 0, materials.bodyPaintMat, 0.075), 'fuel_tank');
   scooterGroup.add(tank);
   paintedMeshes.push(tank);
 
@@ -181,20 +214,26 @@ export function buildMotorcycleModel(
     [-0.38, 1.17],
     [0.18, 1.14]
   ];
-  const tankLower = makeSidePanel(tankLowerProfile, 0.57, 0, materials.darkTrimMat, 0.025);
+  const tankLower = tagPart(makeSidePanel(tankLowerProfile, 0.57, 0, materials.darkTrimMat, 0.025), 'fuel_tank');
   scooterGroup.add(tankLower);
 
-  const tankSpine = new THREE.Mesh(
-    new THREE.BoxGeometry(0.30, 0.025, 0.50),
-    materials.brushedAlloyMat
+  const tankSpine = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.30, 0.025, 0.50),
+      materials.brushedAlloyMat
+    ),
+    'fuel_tank'
   );
   tankSpine.position.set(0.04, 1.405, 0);
   tankSpine.rotation.z = -0.08;
   scooterGroup.add(tankSpine);
 
-  const fuelCap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.075, 0.075, 0.025, 24),
-    materials.brushedAlloyMat
+  const fuelCap = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.075, 0.025, 24),
+      materials.brushedAlloyMat
+    ),
+    'fuel_tank'
   );
   fuelCap.rotation.x = Math.PI / 2;
   fuelCap.position.set(0.04, 1.42, 0.01);
@@ -225,43 +264,55 @@ export function buildMotorcycleModel(
     const p2 = new THREE.Vector3(...frameNodes[b]);
     frameGroup.add(addCylinderBetween(p1, p2, 0.028, materials.brushedAlloyMat, 12));
   });
-  scooterGroup.add(frameGroup);
+  scooterGroup.add(tagPart(frameGroup, 'trellis_frame'));
 
   // Subframe
   scooterGroup.add(
-    addCylinderBetween(
-      new THREE.Vector3(-0.25, 0.88, 0.14),
-      new THREE.Vector3(-0.88, 0.96, 0.14),
-      0.026,
-      materials.brushedAlloyMat,
-      12
+    tagPart(
+      addCylinderBetween(
+        new THREE.Vector3(-0.25, 0.88, 0.14),
+        new THREE.Vector3(-0.88, 0.96, 0.14),
+        0.026,
+        materials.brushedAlloyMat,
+        12
+      ),
+      'trellis_frame'
     )
   );
   scooterGroup.add(
-    addCylinderBetween(
-      new THREE.Vector3(-0.88, 0.96, 0.14),
-      new THREE.Vector3(-1.00, 0.72, 0.14),
-      0.026,
-      materials.brushedAlloyMat,
-      12
+    tagPart(
+      addCylinderBetween(
+        new THREE.Vector3(-0.88, 0.96, 0.14),
+        new THREE.Vector3(-1.00, 0.72, 0.14),
+        0.026,
+        materials.brushedAlloyMat,
+        12
+      ),
+      'trellis_frame'
     )
   );
   scooterGroup.add(
-    addCylinderBetween(
-      new THREE.Vector3(-0.25, 0.88, -0.14),
-      new THREE.Vector3(-0.88, 0.96, -0.14),
-      0.026,
-      materials.brushedAlloyMat,
-      12
+    tagPart(
+      addCylinderBetween(
+        new THREE.Vector3(-0.25, 0.88, -0.14),
+        new THREE.Vector3(-0.88, 0.96, -0.14),
+        0.026,
+        materials.brushedAlloyMat,
+        12
+      ),
+      'trellis_frame'
     )
   );
   scooterGroup.add(
-    addCylinderBetween(
-      new THREE.Vector3(-0.88, 0.96, -0.14),
-      new THREE.Vector3(-1.00, 0.72, -0.14),
-      0.026,
-      materials.brushedAlloyMat,
-      12
+    tagPart(
+      addCylinderBetween(
+        new THREE.Vector3(-0.88, 0.96, -0.14),
+        new THREE.Vector3(-1.00, 0.72, -0.14),
+        0.026,
+        materials.brushedAlloyMat,
+        12
+      ),
+      'trellis_frame'
     )
   );
 
@@ -313,48 +364,63 @@ export function buildMotorcycleModel(
   cylinderHead.rotation.z = -0.10;
   engineGroup.add(cylinderHead);
 
-  const sparkPlug = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.025, 0.13, 12),
-    materials.chromeMat
+  const sparkPlug = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.13, 12),
+      materials.chromeMat
+    ),
+    'spark_plug'
   );
   sparkPlug.position.set(0.20, 1.21, 0);
   sparkPlug.rotation.z = -0.20;
   engineGroup.add(sparkPlug);
-  scooterGroup.add(engineGroup);
+  scooterGroup.add(tagPart(engineGroup, 'engine_block'));
 
   // ==========================================
   // 7. EXHAUST SYSTEM
   // ==========================================
-  const intake = addCylinderBetween(
-    new THREE.Vector3(0.06, 1.03, 0.18),
-    new THREE.Vector3(-0.20, 0.99, 0.18),
-    0.07,
-    materials.darkTrimMat,
-    16
+  const intake = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(0.06, 1.03, 0.18),
+      new THREE.Vector3(-0.20, 0.99, 0.18),
+      0.07,
+      materials.darkTrimMat,
+      16
+    ),
+    'engine_block'
   );
   scooterGroup.add(intake);
 
-  const exhaustHeader = addCylinderBetween(
-    new THREE.Vector3(0.16, 0.83, -0.20),
-    new THREE.Vector3(0.38, 0.62, -0.22),
-    0.045,
-    materials.chromeMat,
-    16
+  const exhaustHeader = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(0.16, 0.83, -0.20),
+      new THREE.Vector3(0.38, 0.62, -0.22),
+      0.045,
+      materials.chromeMat,
+      16
+    ),
+    'exhaust_system'
   );
   scooterGroup.add(exhaustHeader);
 
-  const exhaustMid = addCylinderBetween(
-    new THREE.Vector3(0.38, 0.62, -0.22),
-    new THREE.Vector3(-0.42, 0.53, -0.23),
-    0.052,
-    materials.chromeMat,
-    16
+  const exhaustMid = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(0.38, 0.62, -0.22),
+      new THREE.Vector3(-0.42, 0.53, -0.23),
+      0.052,
+      materials.chromeMat,
+      16
+    ),
+    'exhaust_system'
   );
   scooterGroup.add(exhaustMid);
 
-  const muffler = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.085, 0.075, 0.52, 24),
-    materials.mufflerMat
+  const muffler = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085, 0.075, 0.52, 24),
+      materials.mufflerMat
+    ),
+    'exhaust_system'
   );
   muffler.rotation.z = Math.PI / 2;
   muffler.position.set(-0.67, 0.60, -0.23);
@@ -362,17 +428,23 @@ export function buildMotorcycleModel(
   muffler.castShadow = true;
   scooterGroup.add(muffler);
 
-  const heatShield = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.035, 0.13),
-    materials.brushedAlloyMat
+  const heatShield = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.035, 0.13),
+      materials.brushedAlloyMat
+    ),
+    'exhaust_system'
   );
   heatShield.position.set(-0.67, 0.69, -0.31);
   heatShield.rotation.z = 0.08;
   scooterGroup.add(heatShield);
 
-  const exhaustTip = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.055, 0.035, 20),
-    materials.chromeMat
+  const exhaustTip = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.035, 20),
+      materials.chromeMat
+    ),
+    'exhaust_system'
   );
   exhaustTip.rotation.z = Math.PI / 2;
   exhaustTip.position.set(-0.95, 0.62, -0.23);
@@ -401,25 +473,34 @@ export function buildMotorcycleModel(
   swingPivot.rotation.x = Math.PI / 2;
   swingPivot.position.set(-0.32, 0.60, 0);
   swingarmGroup.add(swingPivot);
-  scooterGroup.add(swingarmGroup);
+  scooterGroup.add(tagPart(swingarmGroup, 'drive_assembly'));
 
-  const frontSprocket = new THREE.Mesh(
-    new THREE.TorusGeometry(0.09, 0.012, 8, 24),
-    materials.brushedAlloyMat
+  const frontSprocket = tagPart(
+    new THREE.Mesh(
+      new THREE.TorusGeometry(0.09, 0.012, 8, 24),
+      materials.brushedAlloyMat
+    ),
+    'drive_assembly'
   );
   frontSprocket.position.set(-0.20, 0.57, 0.27);
   scooterGroup.add(frontSprocket);
 
-  const rearSprocket = new THREE.Mesh(
-    new THREE.TorusGeometry(0.145, 0.012, 8, 28),
-    materials.brushedAlloyMat
+  const rearSprocket = tagPart(
+    new THREE.Mesh(
+      new THREE.TorusGeometry(0.145, 0.012, 8, 28),
+      materials.brushedAlloyMat
+    ),
+    'drive_assembly'
   );
   rearSprocket.position.set(REAR_X, AXLE_Y, 0.25);
   scooterGroup.add(rearSprocket);
 
-  const chain = new THREE.Mesh(
-    new THREE.BoxGeometry(0.88, 0.028, 0.018),
-    materials.darkTrimMat
+  const chain = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.88, 0.028, 0.018),
+      materials.darkTrimMat
+    ),
+    'drive_assembly'
   );
   chain.position.set(-0.62, 0.59, 0.27);
   chain.rotation.z = -0.035;
@@ -428,19 +509,25 @@ export function buildMotorcycleModel(
   // ==========================================
   // 9. REAR SHOCK ABSORBER
   // ==========================================
-  const rearShock = addCylinderBetween(
-    new THREE.Vector3(-0.48, 0.67, 0.12),
-    new THREE.Vector3(-0.70, 1.04, 0.12),
-    0.035,
-    materials.chromeMat,
-    16
+  const rearShock = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(-0.48, 0.67, 0.12),
+      new THREE.Vector3(-0.70, 1.04, 0.12),
+      0.035,
+      materials.chromeMat,
+      16
+    ),
+    'rear_shock'
   );
   scooterGroup.add(rearShock);
 
   for (let i = 0; i < 9; i++) {
-    const spring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.075, 0.009, 8, 20),
-      materials.bodyPaintMat
+    const spring = tagPart(
+      new THREE.Mesh(
+        new THREE.TorusGeometry(0.075, 0.009, 8, 20),
+        materials.bodyPaintMat
+      ),
+      'rear_shock'
     );
     spring.position.set(-0.48 - i * 0.024, 0.70 + i * 0.038, 0.12);
     spring.rotation.x = Math.PI / 2;
@@ -463,7 +550,7 @@ export function buildMotorcycleModel(
     [-0.55, 0.92],
     [-0.22, 0.94]
   ];
-  const seat = makeSidePanel(seatProfile, 0.46, 0, materials.seatLeatherMat, 0.065);
+  const seat = tagPart(makeSidePanel(seatProfile, 0.46, 0, materials.seatLeatherMat, 0.065), 'seat_cowl');
   scooterGroup.add(seat);
 
   const rearCowlProfile: Array<[number, number]> = [
@@ -474,38 +561,50 @@ export function buildMotorcycleModel(
     [-1.30, 0.83],
     [-1.02, 0.86]
   ];
-  const rearCowl = makeSidePanel(rearCowlProfile, 0.50, 0, materials.bodyPaintMat, 0.045);
+  const rearCowl = tagPart(makeSidePanel(rearCowlProfile, 0.50, 0, materials.bodyPaintMat, 0.045), 'seat_cowl');
   scooterGroup.add(rearCowl);
   paintedMeshes.push(rearCowl);
 
-  const tailLight = new THREE.Mesh(
-    new THREE.BoxGeometry(0.055, 0.16, 0.30),
-    materials.taillightRedMat
+  const tailLight = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.055, 0.16, 0.30),
+      materials.taillightRedMat
+    ),
+    'seat_cowl'
   );
   tailLight.position.set(-1.38, 0.90, 0);
   tailLight.castShadow = true;
   scooterGroup.add(tailLight);
 
   for (const z of [-0.27, 0.27]) {
-    const signal = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 16, 12),
-      materials.amberSignalMat
+    const signal = tagPart(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 16, 12),
+        materials.amberSignalMat
+      ),
+      'seat_cowl'
     );
     signal.position.set(-1.29, 0.84, z);
     scooterGroup.add(signal);
   }
 
-  const rearFender = new THREE.Mesh(
-    new THREE.BoxGeometry(0.38, 0.045, 0.46),
-    materials.darkTrimMat
+  const rearFender = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.045, 0.46),
+      materials.darkTrimMat
+    ),
+    'seat_cowl'
   );
   rearFender.position.set(-1.16, 0.74, 0);
   rearFender.rotation.z = -0.18;
   scooterGroup.add(rearFender);
 
-  const plateHolder = new THREE.Mesh(
-    new THREE.BoxGeometry(0.035, 0.30, 0.24),
-    materials.darkTrimMat
+  const plateHolder = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.035, 0.30, 0.24),
+      materials.darkTrimMat
+    ),
+    'seat_cowl'
   );
   plateHolder.position.set(-1.43, 0.66, 0);
   plateHolder.rotation.z = -0.20;
@@ -561,7 +660,7 @@ export function buildMotorcycleModel(
   headlightBeamLight.target.position.set(FRONT_X + 4.0, 0.30, 0);
   headlightGroup.add(headlightBeamLight);
   headlightGroup.add(headlightBeamLight.target);
-  scooterGroup.add(headlightGroup);
+  scooterGroup.add(tagPart(headlightGroup, 'headlight'));
 
   // Front Cowl Fairing
   const frontCowlProfile: Array<[number, number]> = [
@@ -572,14 +671,17 @@ export function buildMotorcycleModel(
     [1.13, 1.10],
     [0.94, 1.06]
   ];
-  const frontCowl = makeSidePanel(frontCowlProfile, 0.42, 0, materials.bodyPaintMat, 0.045);
+  const frontCowl = tagPart(makeSidePanel(frontCowlProfile, 0.42, 0, materials.bodyPaintMat, 0.045), 'headlight');
   scooterGroup.add(frontCowl);
   paintedMeshes.push(frontCowl);
 
   // Smoked Windscreen
-  const windscreenMoto = new THREE.Mesh(
-    new THREE.BoxGeometry(0.20, 0.32, 0.34),
-    materials.smokedWindscreenMat
+  const windscreenMoto = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.20, 0.32, 0.34),
+      materials.smokedWindscreenMat
+    ),
+    'headlight'
   );
   windscreenMoto.position.set(0.99, 1.50, 0);
   windscreenMoto.rotation.z = -0.18;
@@ -587,9 +689,12 @@ export function buildMotorcycleModel(
 
   // Front Turn Indicators
   for (const z of [-0.30, 0.30]) {
-    const indicator = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 16, 12),
-      materials.amberSignalMat
+    const indicator = tagPart(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 16, 12),
+        materials.amberSignalMat
+      ),
+      'headlight'
     );
     indicator.position.set(1.15, 1.20, z);
     scooterGroup.add(indicator);
@@ -598,35 +703,47 @@ export function buildMotorcycleModel(
   // ==========================================
   // 12. HANDLEBARS & CONTROLS
   // ==========================================
-  const handlebar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.022, 0.022, 0.90, 16),
-    materials.chromeMat
+  const handlebar = tagPart(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, 0.90, 16),
+      materials.chromeMat
+    ),
+    'handlebars_controls'
   );
   handlebar.rotation.z = Math.PI / 2;
   handlebar.position.set(0.90, 1.49, 0);
   scooterGroup.add(handlebar);
 
   for (const z of [-0.50, 0.50]) {
-    const grip = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.040, 0.040, 0.22, 16),
-      materials.darkTrimMat
+    const grip = tagPart(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(0.040, 0.040, 0.22, 16),
+        materials.darkTrimMat
+      ),
+      'handlebars_controls'
     );
     grip.rotation.x = Math.PI / 2;
     grip.position.set(0.90, 1.49, z);
     scooterGroup.add(grip);
 
-    const mirrorStem = addCylinderBetween(
-      new THREE.Vector3(0.86, 1.53, z * 0.82),
-      new THREE.Vector3(0.78, 1.72, z),
-      0.014,
-      materials.chromeMat,
-      10
+    const mirrorStem = tagPart(
+      addCylinderBetween(
+        new THREE.Vector3(0.86, 1.53, z * 0.82),
+        new THREE.Vector3(0.78, 1.72, z),
+        0.014,
+        materials.chromeMat,
+        10
+      ),
+      'handlebars_controls'
     );
     scooterGroup.add(mirrorStem);
 
-    const mirror = new THREE.Mesh(
-      new THREE.SphereGeometry(0.105, 18, 12),
-      materials.darkTrimMat
+    const mirror = tagPart(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(0.105, 18, 12),
+        materials.darkTrimMat
+      ),
+      'handlebars_controls'
     );
     mirror.scale.set(0.55, 0.72, 0.32);
     mirror.position.set(0.75, 1.75, z);
@@ -634,28 +751,34 @@ export function buildMotorcycleModel(
   }
 
   // Brake & Clutch Levers
-  const leverL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat);
+  const leverL = tagPart(new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat), 'handlebars_controls');
   leverL.position.set(0.95, 1.49, 0.45);
   leverL.rotation.y = 0.2;
   scooterGroup.add(leverL);
 
-  const leverR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat);
+  const leverR = tagPart(new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat), 'handlebars_controls');
   leverR.position.set(0.95, 1.49, -0.45);
   leverR.rotation.y = -0.2;
   scooterGroup.add(leverR);
 
   // Instrument Cluster
-  const instrument = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.10, 0.28),
-    materials.darkTrimMat
+  const instrument = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.10, 0.28),
+      materials.darkTrimMat
+    ),
+    'handlebars_controls'
   );
   instrument.position.set(0.80, 1.56, 0);
   instrument.rotation.z = -0.12;
   scooterGroup.add(instrument);
 
-  const display = new THREE.Mesh(
-    new THREE.BoxGeometry(0.015, 0.065, 0.20),
-    materials.clearLensMat
+  const display = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.015, 0.065, 0.20),
+      materials.clearLensMat
+    ),
+    'handlebars_controls'
   );
   display.position.set(0.90, 1.56, 0);
   display.rotation.z = -0.12;
@@ -665,43 +788,58 @@ export function buildMotorcycleModel(
   // 13. FOOT PEGS, STANDS & BADGING
   // ==========================================
   for (const z of [-0.30, 0.30]) {
-    const peg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.045, 0.16, 16),
-      materials.darkTrimMat
+    const peg = tagPart(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.16, 16),
+        materials.darkTrimMat
+      ),
+      'trellis_frame'
     );
     peg.rotation.x = Math.PI / 2;
     peg.position.set(-0.12, 0.52, z);
     scooterGroup.add(peg);
   }
 
-  const brakePedal = addCylinderBetween(
-    new THREE.Vector3(-0.05, 0.56, -0.26),
-    new THREE.Vector3(0.18, 0.52, -0.36),
-    0.016,
-    materials.brushedAlloyMat,
-    10
+  const brakePedal = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(-0.05, 0.56, -0.26),
+      new THREE.Vector3(0.18, 0.52, -0.36),
+      0.016,
+      materials.brushedAlloyMat,
+      10
+    ),
+    'trellis_frame'
   );
   scooterGroup.add(brakePedal);
 
-  const sideStand = addCylinderBetween(
-    new THREE.Vector3(-0.50, 0.55, 0.18),
-    new THREE.Vector3(-0.67, 0.12, 0.25),
-    0.018,
-    materials.brushedAlloyMat,
-    10
+  const sideStand = tagPart(
+    addCylinderBetween(
+      new THREE.Vector3(-0.50, 0.55, 0.18),
+      new THREE.Vector3(-0.67, 0.12, 0.25),
+      0.018,
+      materials.brushedAlloyMat,
+      10
+    ),
+    'trellis_frame'
   );
   scooterGroup.add(sideStand);
 
-  const standFoot = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.025, 0.07),
-    materials.darkTrimMat
+  const standFoot = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.025, 0.07),
+      materials.darkTrimMat
+    ),
+    'trellis_frame'
   );
   standFoot.position.set(-0.69, 0.105, 0.25);
   scooterGroup.add(standFoot);
 
-  const badge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.025, 0.10, 0.26),
-    materials.brushedAlloyMat
+  const badge = tagPart(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.025, 0.10, 0.26),
+      materials.brushedAlloyMat
+    ),
+    'fuel_tank'
   );
   badge.position.set(-0.28, 1.18, 0.29);
   badge.rotation.z = -0.12;

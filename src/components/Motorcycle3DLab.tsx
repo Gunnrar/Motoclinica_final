@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { 
-  HONDA_CLICK_FEATURES, 
   CAMERA_POSITIONS, 
   CameraPresetKey, 
   BodyColorKey 
@@ -12,6 +11,9 @@ import { buildMotorcycleModel } from './motorcycle3d/buildMotorcycleModel';
 import { ShowroomControls } from './motorcycle3d/ShowroomControls';
 import { FeatureShelf } from './motorcycle3d/FeatureShelf';
 import { VideoModal, VideoModalState } from './motorcycle3d/VideoModal';
+import { MOTORCYCLE_PARTS_LIBRARY, MotorcyclePartInfo } from './motorcycle3d/motorcycleParts';
+import { PartDetailModal } from './motorcycle3d/PartDetailModal';
+import { Sparkles } from 'lucide-react';
 
 export interface Motorcycle3DLabProps {
   onOpenFixCard?: (cardId: number) => void;
@@ -24,6 +26,10 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
   const [isRotating, setIsRotating] = useState<boolean>(false);
   const [bodyColor, setBodyColor] = useState<BodyColorKey>('matte_red');
   const [headlightOn, setHeadlightOn] = useState<boolean>(true);
+
+  // Interactive 3D Component Inspection State
+  const [selectedPart, setSelectedPart] = useState<MotorcyclePartInfo | null>(null);
+  const [hoveredPartName, setHoveredPartName] = useState<string | null>(null);
 
   // Video Teardown Modal State
   const [activeVideoModal, setActiveVideoModal] = useState<VideoModalState>({
@@ -48,6 +54,9 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
   const headlightCoreMeshRef = useRef<THREE.Mesh | null>(null);
   const animationFrameIdRef = useRef<number | null>(null);
 
+  // Highlighted meshes cache to restore original appearance
+  const highlightedMeshesRef = useRef<Array<{ mesh: THREE.Mesh; origEmissive: THREE.Color; origIntensity: number }>>([]);
+
   // Smooth camera interpolation targets
   const cameraTargetPosRef = useRef<THREE.Vector3>(CAMERA_POSITIONS['side_profile_right'].pos.clone());
   const cameraLookAtRef = useRef<THREE.Vector3>(CAMERA_POSITIONS['side_profile_right'].look.clone());
@@ -56,6 +65,9 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
   const isDraggingRef = useRef<boolean>(false);
   const previousMousePosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const isRotatingRef = useRef<boolean>(isRotating);
+
+  // Raycaster for part selection
+  const raycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
 
   // Keep isRotatingRef in sync so animate loop never uses stale closure
   useEffect(() => {
@@ -78,6 +90,48 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
       scooterGroupRef.current.rotation.y = 0;
     }
   };
+
+  // Keyboard shortcut: Escape closes selected part modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedPart(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Highlight selected 3D part with subtle glowing emissive pulse
+  useEffect(() => {
+    if (!scooterGroupRef.current) return;
+
+    // 1. Restore previous highlight states
+    highlightedMeshesRef.current.forEach(({ mesh, origEmissive, origIntensity }) => {
+      if (mesh.material instanceof THREE.MeshStandardMaterial) {
+        mesh.material.emissive.copy(origEmissive);
+        mesh.material.emissiveIntensity = origIntensity;
+      }
+    });
+    highlightedMeshesRef.current = [];
+
+    if (!selectedPart) return;
+
+    // 2. Highlight newly selected part meshes
+    scooterGroupRef.current.traverse((child) => {
+      if (child instanceof THREE.Mesh && child.userData?.partId === selectedPart.id) {
+        if (child.material instanceof THREE.MeshStandardMaterial) {
+          highlightedMeshesRef.current.push({
+            mesh: child,
+            origEmissive: child.material.emissive.clone(),
+            origIntensity: child.material.emissiveIntensity
+          });
+          child.material.emissive.setHex(0xe11d48);
+          child.material.emissiveIntensity = 0.55;
+        }
+      }
+    });
+  }, [selectedPart]);
 
   // Build the complete finished motorcycle 3D model
   useEffect(() => {
@@ -119,6 +173,27 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
 
     setIsLoading(false);
 
+    // Helper: Raycast from screen coordinate to find partId
+    const getRaycastPartId = (clientX: number, clientY: number): string | null => {
+      if (!mountRef.current || !cameraRef.current || !scooterGroupRef.current) return null;
+      const rect = mountRef.current.getBoundingClientRect();
+      const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycasterRef.current.setFromCamera(new THREE.Vector2(x, y), cameraRef.current);
+      const intersects = raycasterRef.current.intersectObjects(scooterGroupRef.current.children, true);
+      if (intersects.length > 0) {
+        let curr: THREE.Object3D | null = intersects[0].object;
+        while (curr && curr !== scooterGroupRef.current) {
+          if (curr.userData && curr.userData.partId) {
+            return curr.userData.partId;
+          }
+          curr = curr.parent;
+        }
+      }
+      return null;
+    };
+
     // 4. Render loop with smooth damping
     const animate = () => {
       animationFrameIdRef.current = requestAnimationFrame(animate);
@@ -136,30 +211,68 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
     };
     animate();
 
-    // 5. Mouse & Touch Drag Rotation Interaction
+    // 5. Mouse Drag & Click Selection Interaction
+    let mouseDownPos = { x: 0, y: 0 };
+    let didMoveDrag = false;
+
     const handleMouseDown = (e: MouseEvent) => {
       isDraggingRef.current = true;
+      didMoveDrag = false;
+      mouseDownPos = { x: e.clientX, y: e.clientY };
       previousMousePosRef.current = { x: e.clientX, y: e.clientY };
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      if (!isDraggingRef.current || !scooterGroupRef.current) return;
-      const deltaX = e.clientX - previousMousePosRef.current.x;
-      const deltaY = e.clientY - previousMousePosRef.current.y;
+      if (isDraggingRef.current) {
+        const deltaX = e.clientX - previousMousePosRef.current.x;
+        const deltaY = e.clientY - previousMousePosRef.current.y;
+        if (Math.hypot(e.clientX - mouseDownPos.x, e.clientY - mouseDownPos.y) > 5) {
+          didMoveDrag = true;
+        }
 
-      scooterGroupRef.current.rotation.y += deltaX * 0.01;
-      cameraTargetPosRef.current.y = Math.max(0.2, Math.min(2.2, cameraTargetPosRef.current.y + deltaY * 0.005));
-
-      previousMousePosRef.current = { x: e.clientX, y: e.clientY };
+        if (scooterGroupRef.current) {
+          scooterGroupRef.current.rotation.y += deltaX * 0.01;
+        }
+        cameraTargetPosRef.current.y = Math.max(0.2, Math.min(2.2, cameraTargetPosRef.current.y + deltaY * 0.005));
+        previousMousePosRef.current = { x: e.clientX, y: e.clientY };
+      } else {
+        // Hover detection when not dragging
+        const partId = getRaycastPartId(e.clientX, e.clientY);
+        if (partId && MOTORCYCLE_PARTS_LIBRARY[partId]) {
+          container.style.cursor = 'pointer';
+          setHoveredPartName(MOTORCYCLE_PARTS_LIBRARY[partId].name);
+        } else {
+          container.style.cursor = 'grab';
+          setHoveredPartName(null);
+        }
+      }
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = (e: MouseEvent) => {
       isDraggingRef.current = false;
+      if (!didMoveDrag) {
+        // User clicked without dragging — select part
+        const partId = getRaycastPartId(e.clientX, e.clientY);
+        if (partId && MOTORCYCLE_PARTS_LIBRARY[partId]) {
+          const part = MOTORCYCLE_PARTS_LIBRARY[partId];
+          setSelectedPart(part);
+          setIsRotating(false); // Pause auto-rotate so user can inspect
+        } else {
+          // Clicked empty background
+          setSelectedPart(null);
+        }
+      }
     };
+
+    // Touch controls for mobile
+    let touchStartPos = { x: 0, y: 0 };
+    let touchDidMove = false;
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 1) {
         isDraggingRef.current = true;
+        touchDidMove = false;
+        touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         previousMousePosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       }
     };
@@ -168,15 +281,26 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
       if (!isDraggingRef.current || !scooterGroupRef.current || e.touches.length !== 1) return;
       const deltaX = e.touches[0].clientX - previousMousePosRef.current.x;
       const deltaY = e.touches[0].clientY - previousMousePosRef.current.y;
+      if (Math.hypot(e.touches[0].clientX - touchStartPos.x, e.touches[0].clientY - touchStartPos.y) > 8) {
+        touchDidMove = true;
+      }
 
       scooterGroupRef.current.rotation.y += deltaX * 0.01;
       cameraTargetPosRef.current.y = Math.max(0.2, Math.min(2.2, cameraTargetPosRef.current.y + deltaY * 0.005));
-
       previousMousePosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
 
-    const handleTouchEnd = () => {
+    const handleTouchEnd = (e: TouchEvent) => {
       isDraggingRef.current = false;
+      if (!touchDidMove && e.changedTouches.length > 0) {
+        const touch = e.changedTouches[0];
+        const partId = getRaycastPartId(touch.clientX, touch.clientY);
+        if (partId && MOTORCYCLE_PARTS_LIBRARY[partId]) {
+          const part = MOTORCYCLE_PARTS_LIBRARY[partId];
+          setSelectedPart(part);
+          setIsRotating(false);
+        }
+      }
     };
 
     // Zoom on wheel
@@ -267,6 +391,14 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
           </div>
         )}
 
+        {/* Floating Hover Indicator Badge */}
+        {hoveredPartName && !selectedPart && (
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 bg-slate-950/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-rose-500/60 backdrop-blur-md shadow-2xl pointer-events-none flex items-center gap-1.5 z-20 animate-in fade-in zoom-in-95">
+            <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+            <span>Click to inspect {hoveredPartName}</span>
+          </div>
+        )}
+
         {/* Viewport Overlay Controls */}
         <ShowroomControls
           bodyColor={bodyColor}
@@ -278,6 +410,16 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
           cameraPreset={cameraPreset}
           onApplyCameraPreset={applyCameraPreset}
           onResetView={resetCamera}
+          selectedPart={selectedPart}
+          onSelectPart={setSelectedPart}
+        />
+
+        {/* Interactive Selected Part Pop-up Card */}
+        <PartDetailModal
+          part={selectedPart}
+          onClose={() => setSelectedPart(null)}
+          onFocusPart={(part) => applyCameraPreset(part.cameraPreset)}
+          onOpenFixCard={onOpenFixCard}
         />
       </div>
 
