@@ -23,10 +23,17 @@ export function buildMotorcycleModel(
   const paintedMeshes: THREE.Mesh[] = [];
 
   // ==========================================
-  // 1. FRONT WHEEL, TELESCOPIC FORK & HYDRAULIC DISC BRAKE
+  // MOTORCYCLE BODYWORK & EXPOSED ARCHITECTURE
+  // ==========================================
+  const FRONT_X = 1.05;
+  const REAR_X = -1.05;
+  const AXLE_Y = 0.54;
+
+  // ==========================================
+  // 1. FRONT WHEEL & BRAKE ASSEMBLY
   // ==========================================
   const frontWheel = buildAlloyWheel(true, materials);
-  frontWheel.position.set(1.48, 0.54, 0);
+  frontWheel.position.set(FRONT_X, AXLE_Y, 0);
   scooterGroup.add(frontWheel);
 
   const frontAxleBolt = new THREE.Mesh(
@@ -34,13 +41,13 @@ export function buildMotorcycleModel(
     materials.chromeMat
   );
   frontAxleBolt.rotation.x = Math.PI / 2;
-  frontAxleBolt.position.set(1.48, 0.54, 0);
+  frontAxleBolt.position.set(FRONT_X, AXLE_Y, 0);
   scooterGroup.add(frontAxleBolt);
 
   // Front 190mm Drilled Rotor
   const discGroup = new THREE.Group();
   const rotorPlate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.24, 0.016, 32), 
+    new THREE.CylinderGeometry(0.24, 0.24, 0.016, 32),
     materials.brakeRotorMat
   );
   rotorPlate.rotation.x = Math.PI / 2;
@@ -49,371 +56,26 @@ export function buildMotorcycleModel(
   for (let b = 0; b < 4; b++) {
     const bAngle = (b * Math.PI * 2) / 4;
     const bolt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, 0.022, 6), 
+      new THREE.CylinderGeometry(0.012, 0.012, 0.022, 6),
       materials.chromeMat
     );
     bolt.position.set(Math.cos(bAngle) * 0.13, Math.sin(bAngle) * 0.13, 0.01);
     bolt.rotation.x = Math.PI / 2;
     discGroup.add(bolt);
   }
-  discGroup.position.set(1.48, 0.54, -0.09);
+  discGroup.position.set(FRONT_X, AXLE_Y, -0.09);
   scooterGroup.add(discGroup);
 
   // Nissin Hydraulic Caliper
   const caliper = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.16, 0.09), 
+    new THREE.BoxGeometry(0.12, 0.16, 0.09),
     materials.caliperMat
   );
-  caliper.position.set(1.58, 0.67, -0.11);
+  caliper.position.set(FRONT_X + 0.10, AXLE_Y + 0.13, -0.11);
   caliper.rotation.z = -0.42;
   scooterGroup.add(caliper);
 
-  // Telescopic Front Fork Assembly
-  const forkAssembly = new THREE.Group();
-  const forkAngle = -0.42;
-
-  const forkTubeL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.35, 16), materials.chromeMat);
-  forkTubeL.position.set(0, 0, 0.18);
-  const forkTubeR = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.35, 16), materials.chromeMat);
-  forkTubeR.position.set(0, 0, -0.18);
-
-  const forkSliderL = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.62, 16), materials.alloyRimMat);
-  forkSliderL.position.set(0, -0.38, 0.18);
-  const forkSliderR = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.62, 16), materials.alloyRimMat);
-  forkSliderR.position.set(0, -0.38, -0.18);
-
-  const tripleClamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.44), materials.darkTrimMat);
-  tripleClamp.position.set(0, 0.56, 0);
-
-  forkAssembly.add(forkTubeL);
-  forkAssembly.add(forkTubeR);
-  forkAssembly.add(forkSliderL);
-  forkAssembly.add(forkSliderR);
-  forkAssembly.add(tripleClamp);
-  forkAssembly.rotation.z = forkAngle;
-  forkAssembly.position.set(1.28, 0.94, 0);
-  scooterGroup.add(forkAssembly);
-
-  // Front Mudguard Fender
-  const frontFenderGroup = new THREE.Group();
-  frontFenderGroup.position.set(1.48, 0.54, 0);
-
-  const frontFenderGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.19, 48, 1, true, Math.PI * 0.62, Math.PI * 0.74);
-  const frontFender = new THREE.Mesh(frontFenderGeo, materials.bodyPaintMat);
-  frontFender.rotation.x = Math.PI / 2;
-  frontFender.castShadow = true;
-  frontFenderGroup.add(frontFender);
-  paintedMeshes.push(frontFender);
-
-  const fenderBeadGeo = new THREE.TorusGeometry(0.56, 0.012, 16, 48, Math.PI * 0.74);
-  const fenderBeadL = new THREE.Mesh(fenderBeadGeo, materials.bodyPaintMat);
-  fenderBeadL.position.z = 0.095;
-  fenderBeadL.rotation.z = Math.PI * 0.62;
-  frontFenderGroup.add(fenderBeadL);
-  paintedMeshes.push(fenderBeadL);
-
-  const fenderBeadR = new THREE.Mesh(fenderBeadGeo, materials.bodyPaintMat);
-  fenderBeadR.position.z = -0.095;
-  fenderBeadR.rotation.z = Math.PI * 0.62;
-  frontFenderGroup.add(fenderBeadR);
-  paintedMeshes.push(fenderBeadR);
-
-  const fenderMountL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.02), materials.darkTrimMat);
-  fenderMountL.position.set(-0.06, 0.32, 0.12);
-  fenderMountL.rotation.z = -0.42;
-  frontFenderGroup.add(fenderMountL);
-
-  const fenderMountR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.02), materials.darkTrimMat);
-  fenderMountR.position.set(-0.06, 0.32, -0.12);
-  fenderMountR.rotation.z = -0.42;
-  frontFenderGroup.add(fenderMountR);
-  scooterGroup.add(frontFenderGroup);
-
-  // ==========================================
-  // 2. COCKPIT, HANDLEBARS & SMALL SMOKED WINDSCREEN
-  // ==========================================
-  const barGroup = new THREE.Group();
-
-  const barStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.38, 16), materials.darkTrimMat);
-  barStem.position.set(0, 0.16, 0);
-  barGroup.add(barStem);
-
-  const barCross = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.22, 20), materials.darkTrimMat);
-  barCross.rotation.x = Math.PI / 2;
-  barCross.position.set(-0.03, 0.32, 0);
-  barGroup.add(barCross);
-
-  const gripGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.22, 16);
-  const gripL = new THREE.Mesh(gripGeo, materials.tireRubberMat);
-  gripL.rotation.x = Math.PI / 2;
-  gripL.position.set(-0.03, 0.32, 0.54);
-  const gripR = new THREE.Mesh(gripGeo, materials.tireRubberMat);
-  gripR.rotation.x = Math.PI / 2;
-  gripR.position.set(-0.03, 0.32, -0.54);
-  barGroup.add(gripL);
-  barGroup.add(gripR);
-
-  const barEndGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.04, 16);
-  const barEndL = new THREE.Mesh(barEndGeo, materials.chromeMat);
-  barEndL.rotation.x = Math.PI / 2;
-  barEndL.position.set(-0.03, 0.32, 0.67);
-  const barEndR = new THREE.Mesh(barEndGeo, materials.chromeMat);
-  barEndR.rotation.x = Math.PI / 2;
-  barEndR.position.set(-0.03, 0.32, -0.67);
-  barGroup.add(barEndL);
-  barGroup.add(barEndR);
-
-  const leverL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat);
-  leverL.position.set(0.05, 0.32, 0.45);
-  leverL.rotation.y = 0.2;
-  const leverR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat);
-  leverR.position.set(0.05, 0.32, -0.45);
-  leverR.rotation.y = -0.2;
-  barGroup.add(leverL);
-  barGroup.add(leverR);
-
-  const cowlCenterGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.48, 24);
-  const cowlMesh = new THREE.Mesh(cowlCenterGeo, materials.bodyPaintMat);
-  cowlMesh.rotation.z = Math.PI / 2;
-  cowlMesh.position.set(-0.02, 0.33, 0);
-  cowlMesh.scale.set(0.68, 1.0, 0.72);
-  barGroup.add(cowlMesh);
-  paintedMeshes.push(cowlMesh);
-
-  const cowlTrim = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.19, 0.23, 0.44, 24),
-    materials.darkTrimMat
-  );
-  cowlTrim.rotation.z = Math.PI / 2;
-  cowlTrim.position.set(-0.02, 0.29, 0);
-  cowlTrim.scale.set(0.65, 0.95, 0.68);
-  barGroup.add(cowlTrim);
-
-  const dashLcd = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.015, 0.22), 
-    new THREE.MeshBasicMaterial({ color: 0x0284c7 })
-  );
-  dashLcd.position.set(-0.05, 0.43, 0);
-  dashLcd.rotation.x = 0.35;
-  barGroup.add(dashLcd);
-
-  const windscreenGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.26, 32, 1, true, -Math.PI * 0.38, Math.PI * 0.76);
-  const windscreen = new THREE.Mesh(windscreenGeo, materials.smokedWindscreenMat);
-  windscreen.rotation.x = Math.PI / 2;
-  windscreen.rotation.y = 0.42;
-  windscreen.position.set(0.05, 0.48, 0);
-  windscreen.castShadow = true;
-  barGroup.add(windscreen);
-
-  const screenTrimGeo = new THREE.TorusGeometry(0.36, 0.008, 12, 32, Math.PI * 0.76);
-  const screenTrim = new THREE.Mesh(screenTrimGeo, materials.darkTrimMat);
-  screenTrim.rotation.y = -Math.PI / 2 + 0.42;
-  screenTrim.position.set(0.05, 0.58, 0);
-  barGroup.add(screenTrim);
-
-  const buildMirror = (isLeft: boolean) => {
-    const mGroup = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.32, 16), materials.chromeMat);
-    stem.rotation.z = isLeft ? -0.34 : 0.34;
-    stem.position.set(0, 0.14, 0);
-    mGroup.add(stem);
-
-    const pivot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12), materials.chromeMat);
-    pivot.position.set(isLeft ? -0.05 : 0.05, 0.28, 0);
-    mGroup.add(pivot);
-
-    const housingGeo = new THREE.SphereGeometry(0.095, 24, 16);
-    const housing = new THREE.Mesh(housingGeo, materials.darkTrimMat);
-    housing.scale.set(0.42, 0.82, 1.18);
-    housing.position.set(isLeft ? -0.05 : 0.05, 0.30, isLeft ? 0.06 : -0.06);
-    housing.rotation.y = isLeft ? 0.2 : -0.2;
-    housing.castShadow = true;
-    mGroup.add(housing);
-
-    const glassGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.008, 24);
-    const glass = new THREE.Mesh(glassGeo, materials.chromeMat);
-    glass.rotation.z = Math.PI / 2;
-    glass.scale.set(1.0, 1.0, 0.65);
-    glass.position.set((isLeft ? -0.05 : 0.05) - 0.025, 0.30, isLeft ? 0.06 : -0.06);
-    mGroup.add(glass);
-
-    return mGroup;
-  };
-  const mirrorL = buildMirror(true);
-  mirrorL.position.set(0, 0.36, 0.48);
-  const mirrorR = buildMirror(false);
-  mirrorR.position.set(0, 0.36, -0.48);
-  barGroup.add(mirrorL);
-  barGroup.add(mirrorR);
-
-  barGroup.position.set(0.96, 1.54, 0);
-  scooterGroup.add(barGroup);
-
-  // ==========================================
-  // 3. SMOOTH FRONT FAIRING & ROUND LED HEADLIGHT
-  // ==========================================
-  const noseGroup = new THREE.Group();
-
-  const nacelleGeo = new THREE.SphereGeometry(0.44, 36, 28, 0, Math.PI * 2, 0, Math.PI * 0.72);
-  const nacelleMesh = new THREE.Mesh(nacelleGeo, materials.bodyPaintMat);
-  nacelleMesh.scale.set(1.15, 0.80, 0.75);
-  nacelleMesh.rotation.z = -Math.PI / 2 + 0.32;
-  nacelleMesh.position.set(1.08, 1.18, 0);
-  nacelleMesh.castShadow = true;
-  noseGroup.add(nacelleMesh);
-  paintedMeshes.push(nacelleMesh);
-
-  const apronGeo = new THREE.CylinderGeometry(0.32, 0.45, 0.85, 32, 1, false, -Math.PI * 0.42, Math.PI * 0.84);
-  const apronL = new THREE.Mesh(apronGeo, materials.bodyPaintMat);
-  apronL.rotation.z = -0.32;
-  apronL.position.set(0.92, 1.05, 0.16);
-  apronL.scale.set(0.75, 1.0, 0.82);
-  apronL.castShadow = true;
-  noseGroup.add(apronL);
-  paintedMeshes.push(apronL);
-
-  const apronR = new THREE.Mesh(apronGeo, materials.bodyPaintMat);
-  apronR.rotation.z = -0.32;
-  apronR.position.set(0.92, 1.05, -0.16);
-  apronR.scale.set(0.75, 1.0, 0.82);
-  apronR.castShadow = true;
-  noseGroup.add(apronR);
-  paintedMeshes.push(apronR);
-
-  const intakeGeo = new THREE.CylinderGeometry(0.08, 0.12, 0.28, 20);
-  const intakeMesh = new THREE.Mesh(intakeGeo, materials.darkTrimMat);
-  intakeMesh.rotation.z = Math.PI / 2;
-  intakeMesh.position.set(1.26, 0.94, 0);
-  intakeMesh.scale.set(0.5, 1.0, 0.8);
-  noseGroup.add(intakeMesh);
-
-  // Round Headlight Group
-  const roundHeadlightGroup = new THREE.Group();
-  roundHeadlightGroup.position.set(1.26, 1.14, 0);
-
-  const bezelGeo = new THREE.TorusGeometry(0.165, 0.020, 20, 36);
-  const bezelMesh = new THREE.Mesh(bezelGeo, materials.chromeMat);
-  bezelMesh.rotation.y = Math.PI / 2;
-  roundHeadlightGroup.add(bezelMesh);
-
-  const reflectorGeo = new THREE.CylinderGeometry(0.155, 0.08, 0.08, 32, 1, true);
-  const reflectorMesh = new THREE.Mesh(reflectorGeo, materials.chromeMat);
-  reflectorMesh.rotation.z = Math.PI / 2;
-  reflectorMesh.position.set(-0.02, 0, 0);
-  roundHeadlightGroup.add(reflectorMesh);
-
-  const haloGeo = new THREE.TorusGeometry(0.135, 0.013, 16, 36);
-  const haloMesh = new THREE.Mesh(haloGeo, materials.haloRingMat);
-  haloMesh.rotation.y = Math.PI / 2;
-  roundHeadlightGroup.add(haloMesh);
-
-  const coreGeo = new THREE.SphereGeometry(0.065, 24, 16);
-  const coreMesh = new THREE.Mesh(coreGeo, materials.roundLedCoreMat);
-  coreMesh.position.set(0.02, 0, 0);
-  roundHeadlightGroup.add(coreMesh);
-
-  const lensDomeGeo = new THREE.SphereGeometry(0.162, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2);
-  const lensDome = new THREE.Mesh(lensDomeGeo, materials.clearLensMat);
-  lensDome.rotation.z = -Math.PI / 2;
-  lensDome.position.set(0.02, 0, 0);
-  roundHeadlightGroup.add(lensDome);
-
-  const headlightBeam = new THREE.SpotLight(0xf0f9ff, headlightOn ? 4.5 : 0, 14, Math.PI / 5, 0.35, 1.2);
-  headlightBeam.position.set(1.28, 1.14, 0);
-  const beamTarget = new THREE.Object3D();
-  beamTarget.position.set(8.0, 0.2, 0);
-  scooterGroup.add(beamTarget);
-  headlightBeam.target = beamTarget;
-  headlightBeam.castShadow = true;
-  scooterGroup.add(headlightBeam);
-
-  noseGroup.add(roundHeadlightGroup);
-
-  const turnGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.16, 16);
-  const turnL = new THREE.Mesh(turnGeo, materials.amberSignalMat);
-  turnL.rotation.z = -0.35;
-  turnL.rotation.x = 0.45;
-  turnL.position.set(1.10, 1.24, 0.28);
-  const turnR = new THREE.Mesh(turnGeo, materials.amberSignalMat);
-  turnR.rotation.z = -0.35;
-  turnR.rotation.x = -0.45;
-  turnR.position.set(1.10, 1.24, -0.28);
-  noseGroup.add(turnL);
-  noseGroup.add(turnR);
-
-  const legShieldGeo = new THREE.CylinderGeometry(0.28, 0.32, 0.88, 24, 1, false, 0, Math.PI);
-  const legShield = new THREE.Mesh(legShieldGeo, materials.darkTrimMat);
-  legShield.rotation.z = -0.32;
-  legShield.rotation.y = Math.PI / 2;
-  legShield.position.set(0.68, 1.08, 0);
-  legShield.scale.set(0.85, 1.0, 0.95);
-  noseGroup.add(legShield);
-
-  const ignition = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.035, 16), materials.chromeMat);
-  ignition.position.set(0.65, 1.18, -0.16);
-  ignition.rotation.z = Math.PI / 2.5;
-  noseGroup.add(ignition);
-
-  const bagHook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 8, 16, Math.PI), materials.darkTrimMat);
-  bagHook.position.set(0.63, 1.04, 0);
-  bagHook.rotation.z = Math.PI / 2;
-  noseGroup.add(bagHook);
-
-  scooterGroup.add(noseGroup);
-
-  // ==========================================
-  // 4. STEP-THROUGH FRAME & COMPLETELY FLAT FLOORBOARD
-  // ==========================================
-  const floorGroup = new THREE.Group();
-
-  const floorDeckGeo = new THREE.BoxGeometry(0.98, 0.07, 0.66);
-  const floorDeck = new THREE.Mesh(floorDeckGeo, materials.floorboardMat);
-  floorDeck.position.set(0.15, 0.52, 0);
-  floorDeck.receiveShadow = true;
-  floorGroup.add(floorDeck);
-
-  for (let r = -2; r <= 2; r++) {
-    const rib = new THREE.Mesh(
-      new THREE.BoxGeometry(0.025, 0.012, 0.54),
-      new THREE.MeshBasicMaterial({ color: 0x05070a })
-    );
-    rib.position.set(0.08 + r * 0.16, 0.56, 0);
-    floorGroup.add(rib);
-  }
-
-  const stepThroughPanel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.32), materials.darkTrimMat);
-  stepThroughPanel.position.set(0.12, 0.64, 0);
-  floorGroup.add(stepThroughPanel);
-
-  const lowerSkirtL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.05), materials.darkTrimMat);
-  lowerSkirtL.position.set(0.15, 0.47, 0.32);
-  const lowerSkirtR = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.05), materials.darkTrimMat);
-  lowerSkirtR.position.set(0.15, 0.47, -0.32);
-  floorGroup.add(lowerSkirtL);
-  floorGroup.add(lowerSkirtR);
-
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.7 });
-  const centerStandL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 8), standMat);
-  centerStandL.position.set(-0.1, 0.22, 0.25);
-  centerStandL.rotation.z = 0.2;
-  const centerStandR = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 8), standMat);
-  centerStandR.position.set(-0.1, 0.22, -0.25);
-  centerStandR.rotation.z = 0.2;
-  floorGroup.add(centerStandL);
-  floorGroup.add(centerStandR);
-
-  scooterGroup.add(floorGroup);
-
-  // ==========================================
-  // 5. MOTORCYCLE BODYWORK & EXPOSED ARCHITECTURE
-  // ==========================================
-  const FRONT_X = 1.05;
-  const REAR_X = -1.05;
-  const AXLE_Y = 0.54;
-
-  frontWheel.position.set(FRONT_X, AXLE_Y, 0);
-  frontAxleBolt.position.set(FRONT_X, AXLE_Y, 0);
-
+  // Front Mudguard Fender (motorcycle-style hugger)
   const frontFenderMotorcycle = new THREE.Mesh(
     new THREE.TorusGeometry(0.475, 0.045, 12, 48, Math.PI * 0.82),
     materials.bodyPaintMat
@@ -425,7 +87,9 @@ export function buildMotorcycleModel(
   scooterGroup.add(frontFenderMotorcycle);
   paintedMeshes.push(frontFenderMotorcycle);
 
-  // Rear Wheel & Rear Brake
+  // ==========================================
+  // 2. REAR WHEEL & REAR BRAKE
+  // ==========================================
   const rearWheel = buildAlloyWheel(false, materials);
   rearWheel.position.set(REAR_X, AXLE_Y, 0);
   scooterGroup.add(rearWheel);
@@ -447,7 +111,9 @@ export function buildMotorcycleModel(
   rearHub.castShadow = true;
   scooterGroup.add(rearHub);
 
-  // Front Forks
+  // ==========================================
+  // 3. FRONT TELESCOPIC FORKS
+  // ==========================================
   const forkGroup = new THREE.Group();
   const forkTopY = 1.27;
   const forkBottomY = 0.66;
@@ -489,7 +155,9 @@ export function buildMotorcycleModel(
   );
   scooterGroup.add(steeringStem);
 
-  // Fuel Tank
+  // ==========================================
+  // 4. FUEL TANK
+  // ==========================================
   const tankProfile: Array<[number, number]> = [
     [0.64, 1.08],
     [0.49, 1.27],
@@ -532,7 +200,9 @@ export function buildMotorcycleModel(
   fuelCap.position.set(0.04, 1.42, 0.01);
   scooterGroup.add(fuelCap);
 
-  // Exposed Frame
+  // ==========================================
+  // 5. EXPOSED FRAME (TRELLIS)
+  // ==========================================
   const frameGroup = new THREE.Group();
   const frameNodes = [
     [0.45, 1.08, 0.15], [-0.22, 0.98, 0.15],
@@ -585,8 +255,19 @@ export function buildMotorcycleModel(
       12
     )
   );
+  scooterGroup.add(
+    addCylinderBetween(
+      new THREE.Vector3(-0.88, 0.96, -0.14),
+      new THREE.Vector3(-1.00, 0.72, -0.14),
+      0.026,
+      materials.brushedAlloyMat,
+      12
+    )
+  );
 
-  // Engine
+  // ==========================================
+  // 6. ENGINE
+  // ==========================================
   const engineGroup = new THREE.Group();
   const engineBlock = new THREE.Mesh(
     new THREE.BoxGeometry(0.55, 0.48, 0.44),
@@ -641,7 +322,9 @@ export function buildMotorcycleModel(
   engineGroup.add(sparkPlug);
   scooterGroup.add(engineGroup);
 
-  // Exhaust
+  // ==========================================
+  // 7. EXHAUST SYSTEM
+  // ==========================================
   const intake = addCylinderBetween(
     new THREE.Vector3(0.06, 1.03, 0.18),
     new THREE.Vector3(-0.20, 0.99, 0.18),
@@ -695,7 +378,9 @@ export function buildMotorcycleModel(
   exhaustTip.position.set(-0.95, 0.62, -0.23);
   scooterGroup.add(exhaustTip);
 
-  // Swingarm & Chain
+  // ==========================================
+  // 8. SWINGARM & CHAIN DRIVE
+  // ==========================================
   const swingarmGroup = new THREE.Group();
   const swingarmL = new THREE.Mesh(
     new THREE.BoxGeometry(1.00, 0.075, 0.055),
@@ -740,7 +425,9 @@ export function buildMotorcycleModel(
   chain.rotation.z = -0.035;
   scooterGroup.add(chain);
 
-  // Rear Shock Absorber
+  // ==========================================
+  // 9. REAR SHOCK ABSORBER
+  // ==========================================
   const rearShock = addCylinderBetween(
     new THREE.Vector3(-0.48, 0.67, 0.12),
     new THREE.Vector3(-0.70, 1.04, 0.12),
@@ -761,7 +448,9 @@ export function buildMotorcycleModel(
     paintedMeshes.push(spring);
   }
 
-  // Seat & Cowl
+  // ==========================================
+  // 10. SEAT & REAR COWL
+  // ==========================================
   const seatProfile: Array<[number, number]> = [
     [-0.12, 1.02],
     [-0.35, 1.05],
@@ -822,7 +511,9 @@ export function buildMotorcycleModel(
   plateHolder.rotation.z = -0.20;
   scooterGroup.add(plateHolder);
 
-  // Front Headlight, Cowl & Indicators
+  // ==========================================
+  // 11. FRONT HEADLIGHT, COWL & INDICATORS
+  // ==========================================
   const headlightGroup = new THREE.Group();
   const headlightCowl = new THREE.Mesh(
     new THREE.SphereGeometry(0.25, 28, 20),
@@ -872,6 +563,7 @@ export function buildMotorcycleModel(
   headlightGroup.add(headlightBeamLight.target);
   scooterGroup.add(headlightGroup);
 
+  // Front Cowl Fairing
   const frontCowlProfile: Array<[number, number]> = [
     [0.78, 1.17],
     [0.96, 1.33],
@@ -884,6 +576,7 @@ export function buildMotorcycleModel(
   scooterGroup.add(frontCowl);
   paintedMeshes.push(frontCowl);
 
+  // Smoked Windscreen
   const windscreenMoto = new THREE.Mesh(
     new THREE.BoxGeometry(0.20, 0.32, 0.34),
     materials.smokedWindscreenMat
@@ -892,6 +585,7 @@ export function buildMotorcycleModel(
   windscreenMoto.rotation.z = -0.18;
   scooterGroup.add(windscreenMoto);
 
+  // Front Turn Indicators
   for (const z of [-0.30, 0.30]) {
     const indicator = new THREE.Mesh(
       new THREE.SphereGeometry(0.045, 16, 12),
@@ -901,7 +595,9 @@ export function buildMotorcycleModel(
     scooterGroup.add(indicator);
   }
 
-  // Handlebars & Controls
+  // ==========================================
+  // 12. HANDLEBARS & CONTROLS
+  // ==========================================
   const handlebar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.022, 0.022, 0.90, 16),
     materials.chromeMat
@@ -937,6 +633,18 @@ export function buildMotorcycleModel(
     scooterGroup.add(mirror);
   }
 
+  // Brake & Clutch Levers
+  const leverL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat);
+  leverL.position.set(0.95, 1.49, 0.45);
+  leverL.rotation.y = 0.2;
+  scooterGroup.add(leverL);
+
+  const leverR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.18), materials.brushedAlloyMat);
+  leverR.position.set(0.95, 1.49, -0.45);
+  leverR.rotation.y = -0.2;
+  scooterGroup.add(leverR);
+
+  // Instrument Cluster
   const instrument = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.10, 0.28),
     materials.darkTrimMat
@@ -953,7 +661,9 @@ export function buildMotorcycleModel(
   display.rotation.z = -0.12;
   scooterGroup.add(display);
 
-  // Foot Pegs, Stands & Badging
+  // ==========================================
+  // 13. FOOT PEGS, STANDS & BADGING
+  // ==========================================
   for (const z of [-0.30, 0.30]) {
     const peg = new THREE.Mesh(
       new THREE.CylinderGeometry(0.045, 0.045, 0.16, 16),

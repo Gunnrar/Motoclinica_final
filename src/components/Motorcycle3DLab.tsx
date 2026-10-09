@@ -35,6 +35,8 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
     cardId: 6
   });
 
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
   // Scene references
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -50,9 +52,15 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
   const cameraTargetPosRef = useRef<THREE.Vector3>(CAMERA_POSITIONS['side_profile_right'].pos.clone());
   const cameraLookAtRef = useRef<THREE.Vector3>(CAMERA_POSITIONS['side_profile_right'].look.clone());
 
-  // Mouse Orbit Drag Controls
+  // Mouse & Touch Orbit Drag Controls
   const isDraggingRef = useRef<boolean>(false);
   const previousMousePosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const isRotatingRef = useRef<boolean>(isRotating);
+
+  // Keep isRotatingRef in sync so animate loop never uses stale closure
+  useEffect(() => {
+    isRotatingRef.current = isRotating;
+  }, [isRotating]);
 
   // Change camera position smoothly
   const applyCameraPreset = (preset: CameraPresetKey) => {
@@ -75,6 +83,7 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
   useEffect(() => {
     if (!mountRef.current) return;
     const container = mountRef.current;
+    setIsLoading(true);
 
     // 1. Initialize Scene, Camera, Lighting & Pedestal
     const initialCam = CAMERA_POSITIONS['side_profile_right'];
@@ -108,6 +117,8 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
     headlightCoreMeshRef.current = headlightCoreMesh;
     headlightBeamLightRef.current = headlightBeamLight;
 
+    setIsLoading(false);
+
     // 4. Render loop with smooth damping
     const animate = () => {
       animationFrameIdRef.current = requestAnimationFrame(animate);
@@ -116,16 +127,16 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
       camera.position.lerp(cameraTargetPosRef.current, 0.05);
       camera.lookAt(cameraLookAtRef.current);
 
-      // Showroom turntable auto-rotate
-      if (isRotating && scooterGroup) {
-        scooterGroup.rotation.y += 0.008;
+      // Showroom turntable auto-rotate (reads ref to avoid stale closure)
+      if (isRotatingRef.current && scooterGroupRef.current) {
+        scooterGroupRef.current.rotation.y += 0.008;
       }
 
       renderer.render(scene, camera);
     };
     animate();
 
-    // 5. Mouse Drag Rotation Interaction
+    // 5. Mouse & Touch Drag Rotation Interaction
     const handleMouseDown = (e: MouseEvent) => {
       isDraggingRef.current = true;
       previousMousePosRef.current = { x: e.clientX, y: e.clientY };
@@ -146,6 +157,28 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
       isDraggingRef.current = false;
     };
 
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        isDraggingRef.current = true;
+        previousMousePosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!isDraggingRef.current || !scooterGroupRef.current || e.touches.length !== 1) return;
+      const deltaX = e.touches[0].clientX - previousMousePosRef.current.x;
+      const deltaY = e.touches[0].clientY - previousMousePosRef.current.y;
+
+      scooterGroupRef.current.rotation.y += deltaX * 0.01;
+      cameraTargetPosRef.current.y = Math.max(0.2, Math.min(2.2, cameraTargetPosRef.current.y + deltaY * 0.005));
+
+      previousMousePosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    };
+
+    const handleTouchEnd = () => {
+      isDraggingRef.current = false;
+    };
+
     // Zoom on wheel
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -160,6 +193,9 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
     container.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd);
     container.addEventListener('wheel', handleWheel, { passive: false });
 
     // 6. Window Resize Handling
@@ -180,6 +216,9 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
       container.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      container.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
       container.removeEventListener('wheel', handleWheel);
       window.removeEventListener('resize', handleResize);
 
@@ -219,6 +258,14 @@ export const Motorcycle3DLab: React.FC<Motorcycle3DLabProps> = ({ onOpenFixCard 
       {/* 3D Interactive Viewport Container */}
       <div className="relative w-full h-[540px] bg-slate-950 select-none overflow-hidden cursor-grab active:cursor-grabbing">
         <div ref={mountRef} className="w-full h-full" />
+
+        {/* Loading Spinner */}
+        {isLoading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 z-20 backdrop-blur-xs">
+            <div className="w-8 h-8 border-2 border-rose-500 border-t-transparent rounded-full animate-spin mb-2" />
+            <span className="text-xs font-medium text-slate-400">Loading 3D Showroom...</span>
+          </div>
+        )}
 
         {/* Viewport Overlay Controls */}
         <ShowroomControls

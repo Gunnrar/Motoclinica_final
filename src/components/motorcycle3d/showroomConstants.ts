@@ -44,12 +44,12 @@ export const HONDA_CLICK_FEATURES: ShowroomFeature[] = [
     cameraPreset: 'front_three_quarter'
   },
   {
-    id: 'flat_floorboard',
-    name: 'Step-Through Frame & Flat Floorboard',
-    category: 'Ergonomics',
-    tagline: 'Completely flat commuter footdeck with dark textured polymer decking',
-    description: 'Signature commuter step-through architecture. Provides a completely flat floorboard between the inner leg shield and the seat base, ensuring ample rider foot movement and generous space for grocery bags or cargo.',
-    specs: 'Underbone High-Tensile Steel Frame | Anti-Slip Textured Deck | Zero Central Tunnel Hump',
+    id: 'trellis_frame',
+    name: 'Exposed Trellis Frame & Engine',
+    category: 'Chassis',
+    tagline: 'Lightweight tubular steel trellis frame showcasing the air-cooled engine',
+    description: 'Open tubular steel trellis-style frame revealing the air-cooled single-cylinder engine, cooling fins, and crankcase. The exposed architecture provides a raw, mechanical aesthetic while maintaining structural rigidity.',
+    specs: 'Tubular Steel Trellis | Air-Cooled Single Cylinder | Exposed Cooling Fins',
     cameraPreset: 'side_profile_left'
   },
   {

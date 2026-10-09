@@ -113,7 +113,7 @@ export default function App() {
                 }`}
               >
                 <Box className="w-3.5 h-3.5 text-rose-600" />
-                3D Scooter Showroom
+                3D Motorcycle Showroom
               </button>
             </nav>
           </div>
@@ -132,7 +132,7 @@ export default function App() {
               className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-3.5 sm:px-4 py-2 rounded-md transition-colors shadow-sm flex items-center gap-1.5"
             >
               <Box className="w-4 h-4" />
-              <span className="hidden sm:inline">Scooter</span> 3D
+              <span className="hidden sm:inline">Motorcycle</span> 3D
             </button>
           </div>
         </div>
