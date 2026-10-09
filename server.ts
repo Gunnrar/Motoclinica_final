@@ -53,17 +53,28 @@ app.post('/api/chat', async (req, res) => {
       parts: [{ text: m.content }],
     }));
 
-    const response = await ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction:
-          systemInstruction ||
-          'You are MotoClinica AI Master Mechanic, an expert automatic scooter technician in the Philippines specializing in modern automatic scooters and motor scooters (110cc to 160cc commuter scooters, maxi-scooters, and CVT automatic models). You provide step-by-step diagnostic advice, torque specifications, troubleshooting for CVT issues (dragging, tremor, palyado, belt wear, grooved clutch bell, roller weights), engine oil viscosities (10W-30/10W-40 JASO MB), valve clearances, spark plug gap, brake pad replacement, and safety tips. Use clear, friendly, and practical language (English or Taglish when suitable).',
-      },
-    });
+    const systemPrompt =
+      systemInstruction ||
+      'You are MotoClinica AI Master Mechanic, an expert automatic scooter technician in the Philippines specializing in modern automatic scooters and motor scooters (110cc to 160cc commuter scooters, maxi-scooters, and CVT automatic models). You provide step-by-step diagnostic advice, torque specifications, troubleshooting for CVT issues (dragging, tremor, palyado, belt wear, grooved clutch bell, roller weights), engine oil viscosities (10W-30/10W-40 JASO MB), valve clearances, spark plug gap, brake pad replacement, and safety tips. Use clear, friendly, and practical language (English or Taglish when suitable).';
 
-    const replyText = response.text || 'No response generated.';
+    let replyText = 'No response generated.';
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: { systemInstruction: systemPrompt },
+      });
+      replyText = response.text || replyText;
+    } catch (modelErr: unknown) {
+      console.warn(`Primary model "${model}" failed, trying fallback:`, modelErr);
+      const fallbackResponse = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents,
+        config: { systemInstruction: systemPrompt },
+      });
+      replyText = fallbackResponse.text || replyText;
+    }
+
     return res.json({ text: replyText });
   } catch (err: unknown) {
     console.error('Error in /api/chat:', err);
