@@ -16,7 +16,14 @@ import {
   Thermometer,
   Disc,
   Radio,
-  ExternalLink
+  ExternalLink,
+  SkipBack,
+  SkipForward,
+  ChevronRight,
+  ChevronLeft,
+  Wind,
+  RotateCw,
+  Eye
 } from 'lucide-react';
 
 export interface LaboratorySimulationProps {
@@ -75,12 +82,19 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
   // ==========================================
   // 2. 4-STROKE ENGINE CYCLE LAB STATE
   // ==========================================
-  const [engineRpm, setEngineRpm] = useState<number>(2000);
+  const [engineRpm, setEngineRpm] = useState<number>(1500);
   const [engineOilLevel, setEngineOilLevel] = useState<'normal' | 'low' | 'empty'>('normal');
   const [sparkPlugHealth, setSparkPlugHealth] = useState<'good' | 'fouled' | 'worn_gap'>('good');
   const [valveClearance, setValveClearance] = useState<'spec' | 'loose' | 'tight'>('spec');
   const [isEngineRunning, setIsEngineRunning] = useState<boolean>(true);
-  const [manualCrankAngle, setManualCrankAngle] = useState<number>(0);
+
+  // Speed multiplier for educational step viewing (slowed down so steps are clearly visible)
+  const [simSpeedMode, setSimSpeedMode] = useState<'slowmo' | 'moderate' | 'idle'>('slowmo');
+  const speedMultipliers = {
+    slowmo: 0.008,   // ~2.5s per stroke: crystal clear educational viewing
+    moderate: 0.025, // ~0.8s per stroke: smooth visual demo
+    idle: 0.09,      // ~0.25s per stroke: mechanical speed
+  };
 
   // Crankshaft animation angle
   const engineAnimRef = useRef<number | null>(null);
@@ -89,31 +103,43 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
   useEffect(() => {
     if (!isEngineRunning) return;
     let lastTime = performance.now();
+    const currentMultiplier = speedMultipliers[simSpeedMode];
     const loop = (now: number) => {
       const delta = (now - lastTime) / 1000;
       lastTime = now;
       const degPerSec = (engineRpm / 60) * 360;
-      setCrankDeg(prev => (prev + degPerSec * delta * 0.15) % 720); // 720° for 4-stroke cycle
+      setCrankDeg(prev => (prev + degPerSec * delta * currentMultiplier) % 720); // 720° for 4-stroke cycle
       engineAnimRef.current = requestAnimationFrame(loop);
     };
     engineAnimRef.current = requestAnimationFrame(loop);
     return () => {
       if (engineAnimRef.current) cancelAnimationFrame(engineAnimRef.current);
     };
-  }, [isEngineRunning, engineRpm]);
+  }, [isEngineRunning, engineRpm, simSpeedMode]);
+
+  // Remote Step Controller handlers
+  const handleJumpToStroke = (targetDeg: number) => {
+    setIsEngineRunning(false);
+    setCrankDeg(targetDeg % 720);
+  };
+
+  const handleStepDegrees = (deltaDeg: number) => {
+    setIsEngineRunning(false);
+    setCrankDeg(prev => (prev + deltaDeg + 720) % 720);
+  };
 
   // Determine Stroke Phase in 720° cycle
   // 0 - 180°: Intake (Piston moving down, intake valve open)
   // 180 - 360°: Compression (Piston moving up, both valves closed)
   // 360 - 540°: Power (Spark at 360°, piston moving down, both valves closed)
   // 540 - 720°: Exhaust (Piston moving up, exhaust valve open)
-  const currentCycleAngle = isEngineRunning ? crankDeg : manualCrankAngle;
+  const currentCycleAngle = crankDeg;
   let strokePhase: 'Intake' | 'Compression' | 'Power' | 'Exhaust' = 'Intake';
   if (currentCycleAngle >= 180 && currentCycleAngle < 360) strokePhase = 'Compression';
   else if (currentCycleAngle >= 360 && currentCycleAngle < 540) strokePhase = 'Power';
   else if (currentCycleAngle >= 540) strokePhase = 'Exhaust';
 
-  const isSparkFiring = Math.abs(currentCycleAngle - 360) < 18 && sparkPlugHealth !== 'fouled';
+  const isSparkFiring = (currentCycleAngle >= 355 && currentCycleAngle <= 390) && sparkPlugHealth !== 'fouled';
   const pistonHeightNormalized = Math.cos(((currentCycleAngle % 360) * Math.PI) / 180); // -1 (BDC) to +1 (TDC)
 
   // ==========================================
@@ -628,16 +654,21 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
           <div className="bg-slate-950 text-white rounded-2xl border border-slate-800 shadow-2xl overflow-hidden p-6">
             <div className="flex flex-col lg:flex-row items-stretch justify-between gap-6">
               
-              {/* Dynamic 4-Stroke Cylinder Schematic Canvas */}
-              <div className="flex-1 bg-slate-900/90 rounded-xl border border-slate-800/80 p-5 flex flex-col justify-between relative min-h-[380px]">
-                <div className="flex items-center justify-between mb-2">
+              {/* Dynamic 4-Stroke Cylinder Schematic Canvas & Remote Controls */}
+              <div className="flex-1 bg-slate-900/90 rounded-xl border border-slate-800/80 p-5 flex flex-col justify-between relative min-h-[460px]">
+                
+                {/* Visualizer Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+                    <span className={`w-2.5 h-2.5 rounded-full ${isEngineRunning ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
                       4-Stroke SOHC Single-Cylinder Cutaway
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                      Crank: <strong className="text-white">{Math.round(currentCycleAngle)}°</strong> / 720°
+                    </span>
                     <span className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-full border ${
                       strokePhase === 'Power' 
                         ? 'bg-rose-500/20 text-rose-400 border-rose-500/40 animate-pulse' 
@@ -647,16 +678,27 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                         ? 'bg-amber-500/20 text-amber-400 border-amber-500/40' 
                         : 'bg-purple-500/20 text-purple-400 border-purple-500/40'
                     }`}>
-                      {strokePhase} STROKE ({Math.round(currentCycleAngle)}°)
+                      {strokePhase === 'Intake' && '1. Intake'}
+                      {strokePhase === 'Compression' && '2. Compression'}
+                      {strokePhase === 'Power' && '3. Power / Spark'}
+                      {strokePhase === 'Exhaust' && '4. Exhaust'}
                     </span>
                   </div>
                 </div>
 
                 {/* SVG Cutaway Diagram */}
                 <div className="relative w-full h-64 flex items-center justify-center my-auto">
-                  <svg viewBox="0 0 360 300" className="w-full h-full max-w-sm">
+                  <svg viewBox="0 0 380 300" className="w-full h-full max-w-md">
+                    {/* Top Dead Center (TDC) and Bottom Dead Center (BDC) Reference Guidelines */}
+                    <line x1="80" y1="65" x2="280" y2="65" stroke="#475569" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+                    <text x="32" y="68" fill="#64748b" fontSize="8" fontWeight="bold">TDC (0°/360°)</text>
+
+                    <line x1="80" y1="125" x2="280" y2="125" stroke="#475569" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+                    <text x="32" y="128" fill="#64748b" fontSize="8" fontWeight="bold">BDC (180°/540°)</text>
+
                     {/* Cylinder Sleeve Outer */}
                     <rect x="90" y="50" width="180" height="170" fill="#0b1120" stroke="#334155" strokeWidth="4" rx="6" />
+                    
                     {/* Cooling Fins on Cylinder Outer */}
                     {[70, 95, 120, 145, 170, 195].map((y, i) => (
                       <g key={i}>
@@ -665,7 +707,7 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                       </g>
                     ))}
 
-                    {/* INTAKE VALVE (Left) */}
+                    {/* INTAKE PORT & VALVE (Left) */}
                     {/* Opens during Intake (0-180°) */}
                     {(() => {
                       const isIntakeOpen = strokePhase === 'Intake';
@@ -675,14 +717,19 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                           <line x1="0" y1="-25" x2="0" y2="10" stroke="#94a3b8" strokeWidth="4" />
                           <polygon points="-16,10 16,10 10,4 -10,4" fill={isIntakeOpen ? '#38bdf8' : '#64748b'} />
                           {isIntakeOpen && (
-                            /* Incoming air-fuel mist */
-                            <circle cx="0" cy="18" r="8" fill="#38bdf8" opacity="0.4" className="animate-ping" />
+                            /* Incoming air-fuel mist particles */
+                            <g>
+                              <circle cx="0" cy="18" r="8" fill="#38bdf8" opacity="0.45" className="animate-ping" />
+                              <circle cx="-5" cy="24" r="4" fill="#38bdf8" opacity="0.6" />
+                              <circle cx="6" cy="26" r="4" fill="#38bdf8" opacity="0.6" />
+                            </g>
                           )}
                         </g>
                       );
                     })()}
+                    <text x="105" y="32" fill="#38bdf8" fontSize="8" fontWeight="bold">INTAKE</text>
 
-                    {/* EXHAUST VALVE (Right) */}
+                    {/* EXHAUST PORT & VALVE (Right) */}
                     {/* Opens during Exhaust (540-720°) */}
                     {(() => {
                       const isExhaustOpen = strokePhase === 'Exhaust';
@@ -690,10 +737,18 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                       return (
                         <g transform={`translate(230, ${45 + valveLift})`}>
                           <line x1="0" y1="-25" x2="0" y2="10" stroke="#94a3b8" strokeWidth="4" />
-                          <polygon points="-16,10 16,10 10,4 -10,4" fill={isExhaustOpen ? '#f97316' : '#64748b'} />
+                          <polygon points="-16,10 16,10 10,4 -10,4" fill={isExhaustOpen ? '#c084fc' : '#64748b'} />
+                          {isExhaustOpen && (
+                            /* Exiting burned exhaust plume */
+                            <g>
+                              <circle cx="0" cy="18" r="8" fill="#c084fc" opacity="0.4" className="animate-ping" />
+                              <circle cx="4" cy="22" r="5" fill="#a855f7" opacity="0.5" />
+                            </g>
+                          )}
                         </g>
                       );
                     })()}
+                    <text x="215" y="32" fill="#c084fc" fontSize="8" fontWeight="bold">EXHAUST</text>
 
                     {/* SPARK PLUG & IGNITION FLASH */}
                     <g transform="translate(180, 48)">
@@ -701,20 +756,23 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                       <line x1="0" y1="-5" x2="0" y2="6" stroke="#94a3b8" strokeWidth="3" />
                       {isSparkFiring && (
                         <g>
-                          <circle cx="0" cy="10" r="14" fill="#38bdf8" opacity="0.8" />
-                          <circle cx="0" cy="10" r="24" fill="#fbbf24" opacity="0.5" className="animate-ping" />
+                          <circle cx="0" cy="10" r="16" fill="#38bdf8" opacity="0.85" />
+                          <circle cx="0" cy="10" r="28" fill="#fbbf24" opacity="0.6" className="animate-ping" />
+                          <line x1="-8" y1="10" x2="8" y2="10" stroke="#ffffff" strokeWidth="2" />
+                          <line x1="0" y1="2" x2="0" y2="18" stroke="#ffffff" strokeWidth="2" />
                         </g>
                       )}
                     </g>
+                    <text x="162" y="14" fill="#fbbf24" fontSize="8" fontWeight="bold">SPARK</text>
 
                     {/* COMBUSTION FLAME EFFECT DURING POWER STROKE */}
                     {strokePhase === 'Power' && (
-                      <rect x="94" y="55" width="172" height="40" fill="url(#fireGradient)" opacity="0.75" />
+                      <rect x="94" y="55" width="172" height="42" fill="url(#fireGradient)" opacity="0.85" />
                     )}
                     <defs>
                       <linearGradient id="fireGradient" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#ef4444" />
-                        <stop offset="50%" stopColor="#f59e0b" />
+                        <stop offset="45%" stopColor="#f59e0b" />
                         <stop offset="100%" stopColor="#0b1120" stopOpacity="0" />
                       </linearGradient>
                     </defs>
@@ -755,55 +813,278 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                   </svg>
                 </div>
 
-                {/* Stroke Explanation Footer */}
-                <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 text-xs text-slate-300">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-bold text-white uppercase text-[11px]">
-                      {strokePhase === 'Intake' && '1. Intake Stroke: Piston moves down, creating vacuum. Intake valve opens to admit atomized fuel/air.'}
-                      {strokePhase === 'Compression' && '2. Compression Stroke: Both valves shut tight. Piston rushes upward, compressing mixture to 11.0:1 ratio.'}
-                      {strokePhase === 'Power' && '3. Power (Combustion) Stroke: Spark plug ignites compressed fuel at TDC. Rapid gas expansion forces piston down.'}
-                      {strokePhase === 'Exhaust' && '4. Exhaust Stroke: Exhaust valve unseats. Ascending piston expels burned gases through exhaust header.'}
+                {/* REMOTE STEP CONTROLLER (Allows jumping and stepping stroke by stroke) */}
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 mt-2 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                      <Sliders className="w-3.5 h-3.5 text-rose-400" />
+                      <span>Remote Stroke Controller</span>
+                    </div>
+                    <span className="text-[11px] text-slate-400">
+                      Step degree-by-degree or jump to any stroke to inspect
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    Engine Speed: {engineRpm} RPM &bull; Valve Timing: SOHC Chain-Driven &bull; Displacement: 124.9cc
+
+                  {/* 4 Direct Stroke Jump Remote Buttons */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button
+                      onClick={() => handleJumpToStroke(90)}
+                      className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-all border flex flex-col items-center gap-0.5 ${
+                        strokePhase === 'Intake'
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500 shadow-sm'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <Wind className="w-3 h-3 text-cyan-400" />
+                        <span>1. Intake</span>
+                      </span>
+                      <span className="text-[10px] font-normal opacity-80">90° (Valve Open)</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleJumpToStroke(270)}
+                      className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-all border flex flex-col items-center gap-0.5 ${
+                        strokePhase === 'Compression'
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500 shadow-sm'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <Activity className="w-3 h-3 text-amber-400" />
+                        <span>2. Compression</span>
+                      </span>
+                      <span className="text-[10px] font-normal opacity-80">270° (Valves Shut)</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleJumpToStroke(370)}
+                      className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-all border flex flex-col items-center gap-0.5 ${
+                        strokePhase === 'Power'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500 shadow-sm'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <Flame className="w-3 h-3 text-rose-400" />
+                        <span>3. Power</span>
+                      </span>
+                      <span className="text-[10px] font-normal opacity-80">370° (Spark Firing)</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleJumpToStroke(630)}
+                      className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-all border flex flex-col items-center gap-0.5 ${
+                        strokePhase === 'Exhaust'
+                          ? 'bg-purple-500/20 text-purple-300 border-purple-500 shadow-sm'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <RotateCw className="w-3 h-3 text-purple-400" />
+                        <span>4. Exhaust</span>
+                      </span>
+                      <span className="text-[10px] font-normal opacity-80">630° (Header Open)</span>
+                    </button>
+                  </div>
+
+                  {/* Stepping Jog & Play / Freeze Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleStepDegrees(-45)}
+                        title="Step backward 45°"
+                        className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-lg text-xs font-semibold border border-slate-800 flex items-center gap-1"
+                      >
+                        <SkipBack className="w-3 h-3" />
+                        <span>-45°</span>
+                      </button>
+                      <button
+                        onClick={() => handleStepDegrees(-15)}
+                        title="Fine step backward 15°"
+                        className="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-lg text-xs font-semibold border border-slate-800 flex items-center gap-0.5"
+                      >
+                        <ChevronLeft className="w-3 h-3" />
+                        <span>-15°</span>
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={() => setIsEngineRunning(!isEngineRunning)}
+                      className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-sm ${
+                        isEngineRunning 
+                          ? 'bg-amber-600 hover:bg-amber-500 text-white' 
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      }`}
+                    >
+                      {isEngineRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>{isEngineRunning ? 'Freeze Rotation' : 'Resume Animation'}</span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleStepDegrees(15)}
+                        title="Fine step forward 15°"
+                        className="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-lg text-xs font-semibold border border-slate-800 flex items-center gap-0.5"
+                      >
+                        <span>+15°</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={() => handleStepDegrees(45)}
+                        title="Step forward 45°"
+                        className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-lg text-xs font-semibold border border-slate-800 flex items-center gap-1"
+                      >
+                        <span>+45°</span>
+                        <SkipForward className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={() => handleJumpToStroke(0)}
+                        title="Reset to Top Dead Center (0°)"
+                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold border border-slate-700 flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3 text-rose-400" />
+                        <span>TDC</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Manual Crankshaft Angle Scrub Slider (0° to 720°) */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Manual Angle Scrubber</span>
+                      <span className="font-mono text-white font-semibold">{Math.round(currentCycleAngle)}° / 720°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="719"
+                      step="1"
+                      value={Math.round(currentCycleAngle)}
+                      onChange={(e) => handleJumpToStroke(Number(e.target.value))}
+                      className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                    />
+                    <div className="flex justify-between text-[9px] text-slate-500 font-mono px-0.5">
+                      <span>0° Intake</span>
+                      <span>180° Comp</span>
+                      <span>360° Spark</span>
+                      <span>540° Exh</span>
+                      <span>720° TDC</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Engine Telemetry & Controls */}
+              {/* Engine Telemetry & Controls Panel */}
               <div className="w-full lg:w-80 flex flex-col justify-between gap-4">
+                
+                {/* Observation Speed Selector (Fix for "simulation is so fast nobody can see it") */}
                 <div className="bg-white/5 border border-slate-800 rounded-xl p-4">
-                  <div className="text-xs font-bold uppercase text-slate-400 mb-2">
-                    Engine Speed Control
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold uppercase text-slate-300 flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Observation Speed</span>
+                    </span>
+                    <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                      {simSpeedMode === 'slowmo' ? 'Slow-Mo View' : simSpeedMode === 'moderate' ? 'Visible' : 'Fast'}
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between font-mono mb-2">
-                    <span className="text-2xl font-bold text-white">{engineRpm}</span>
-                    <span className="text-xs text-rose-400">RPM</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="800"
-                    max="8000"
-                    step="100"
-                    value={engineRpm}
-                    onChange={(e) => setEngineRpm(Number(e.target.value))}
-                    className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-600 mb-2"
-                  />
-                  <div className="flex gap-2">
+                  <p className="text-[11px] text-slate-400 mb-2.5">
+                    Slow down the 4-stroke cycle to easily see valves, piston travel, and spark firing.
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5 text-xs font-medium">
                     <button
-                      onClick={() => setIsEngineRunning(!isEngineRunning)}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-                        isEngineRunning ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'
+                      onClick={() => setSimSpeedMode('slowmo')}
+                      className={`py-1.5 px-2 rounded-lg text-center border transition-all ${
+                        simSpeedMode === 'slowmo'
+                          ? 'bg-cyan-600 text-white border-cyan-500 font-bold shadow-xs'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
                       }`}
                     >
-                      {isEngineRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>{isEngineRunning ? 'Freeze Cycle' : 'Run Cycle'}</span>
+                      <span className="block text-[11px]">🐢 Slow-Mo</span>
+                      <span className="text-[9px] opacity-75">~2.5s / stroke</span>
+                    </button>
+                    <button
+                      onClick={() => setSimSpeedMode('moderate')}
+                      className={`py-1.5 px-2 rounded-lg text-center border transition-all ${
+                        simSpeedMode === 'moderate'
+                          ? 'bg-rose-600 text-white border-rose-500 font-bold shadow-xs'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <span className="block text-[11px]">🚶 Visible</span>
+                      <span className="text-[9px] opacity-75">~0.8s / stroke</span>
+                    </button>
+                    <button
+                      onClick={() => setSimSpeedMode('idle')}
+                      className={`py-1.5 px-2 rounded-lg text-center border transition-all ${
+                        simSpeedMode === 'idle'
+                          ? 'bg-amber-600 text-white border-amber-500 font-bold shadow-xs'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <span className="block text-[11px]">🏎 Fast</span>
+                      <span className="text-[9px] opacity-75">Mechanical</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Diagnostic Malfunctions Selector */}
+                {/* Real-Time Mechanical Telemetry Badges */}
+                <div className="bg-white/5 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  <span className="text-xs font-bold uppercase text-slate-300 block">
+                    Live Mechanical Telemetry
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                      <span className="text-[10px] text-slate-400 block mb-0.5">Intake Valve:</span>
+                      <span className={`font-bold flex items-center gap-1 ${
+                        strokePhase === 'Intake' ? 'text-cyan-400' : 'text-slate-500'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${strokePhase === 'Intake' ? 'bg-cyan-400 animate-pulse' : 'bg-slate-600'}`} />
+                        {strokePhase === 'Intake' ? 'OPEN (Lift 9mm)' : 'SEATED (Closed)'}
+                      </span>
+                    </div>
+
+                    <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                      <span className="text-[10px] text-slate-400 block mb-0.5">Exhaust Valve:</span>
+                      <span className={`font-bold flex items-center gap-1 ${
+                        strokePhase === 'Exhaust' ? 'text-purple-400' : 'text-slate-500'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${strokePhase === 'Exhaust' ? 'bg-purple-400 animate-pulse' : 'bg-slate-600'}`} />
+                        {strokePhase === 'Exhaust' ? 'OPEN (Lift 9mm)' : 'SEATED (Closed)'}
+                      </span>
+                    </div>
+
+                    <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                      <span className="text-[10px] text-slate-400 block mb-0.5">Piston Motion:</span>
+                      <span className="font-bold text-slate-200">
+                        {(currentCycleAngle < 180 || (currentCycleAngle >= 360 && currentCycleAngle < 540))
+                          ? '⬇ Moving Down'
+                          : '⬆ Moving Up'}
+                      </span>
+                    </div>
+
+                    <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                      <span className="text-[10px] text-slate-400 block mb-0.5">Spark Plug:</span>
+                      <span className={`font-bold flex items-center gap-1 ${
+                        isSparkFiring 
+                          ? 'text-amber-400 animate-pulse' 
+                          : sparkPlugHealth === 'fouled' 
+                          ? 'text-rose-400' 
+                          : 'text-slate-500'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${isSparkFiring ? 'bg-amber-400' : 'bg-slate-600'}`} />
+                        {isSparkFiring 
+                          ? '⚡ FIRING ARC' 
+                          : sparkPlugHealth === 'fouled' 
+                          ? 'No Spark (Fouled)' 
+                          : 'Standby'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Engine Diagnostics & Faults */}
                 <div className="bg-white/5 border border-slate-800 rounded-xl p-4 space-y-3">
                   <div className="text-xs font-bold uppercase text-slate-400">
                     Engine Diagnostics & Faults
@@ -857,6 +1138,221 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
                   <span>Inspect Spark Plug Guide (#5)</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* 4-STROKE EDUCATIONAL STEP MATRIX */}
+          {/* Permanent visual breakdown of all 4 strokes so steps are crystal clear even when animating */}
+          <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <FlaskConical className="w-4 h-4 text-rose-500" />
+                  <span>Complete 4-Stroke Cycle Breakdown (720° Crank Rotation)</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Click any stroke card to remote-jump the engine simulator directly to that mechanical phase.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700 shrink-0 self-start sm:self-auto">
+                SOHC 2-Valve Single Cylinder Engine
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              
+              {/* Step 1: Intake Stroke */}
+              <div 
+                onClick={() => handleJumpToStroke(90)}
+                className={`p-4 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                  strokePhase === 'Intake'
+                    ? 'bg-cyan-950/40 border-cyan-500 ring-2 ring-cyan-500/50 shadow-lg'
+                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-950/80'
+                }`}
+              >
+                {strokePhase === 'Intake' && (
+                  <span className="absolute -top-2.5 right-3 bg-cyan-500 text-slate-950 font-extrabold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
+                    Live Active Step
+                  </span>
+                )}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Wind className="w-3.5 h-3.5" />
+                      <span>Step 1: Intake</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+                      0° – 180°
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-white mb-2">
+                    Air & Fuel Induction
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-300">
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-cyan-400 font-bold">&bull;</span>
+                      <span><strong>Intake Valve:</strong> Fully OPEN (drops 9mm).</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-cyan-400 font-bold">&bull;</span>
+                      <span><strong>Exhaust Valve:</strong> Firmly CLOSED.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-cyan-400 font-bold">&bull;</span>
+                      <span><strong>Piston:</strong> Traveling DOWN (TDC &rarr; BDC), drawing vacuum to suck atomized fuel into combustion chamber.</span>
+                    </li>
+                  </ul>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-cyan-300/80 flex items-center justify-between">
+                  <span>Scooter Symptom:</span>
+                  <span className="text-slate-400 font-mono">Hard starting if valve tight</span>
+                </div>
+              </div>
+
+              {/* Step 2: Compression Stroke */}
+              <div 
+                onClick={() => handleJumpToStroke(270)}
+                className={`p-4 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                  strokePhase === 'Compression'
+                    ? 'bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/50 shadow-lg'
+                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-950/80'
+                }`}
+              >
+                {strokePhase === 'Compression' && (
+                  <span className="absolute -top-2.5 right-3 bg-amber-500 text-slate-950 font-extrabold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
+                    Live Active Step
+                  </span>
+                )}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Activity className="w-3.5 h-3.5" />
+                      <span>Step 2: Compression</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+                      180° – 360°
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-white mb-2">
+                    Mixture Pressurization
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-300">
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-amber-400 font-bold">&bull;</span>
+                      <span><strong>Intake Valve:</strong> SEALED SHUT.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-amber-400 font-bold">&bull;</span>
+                      <span><strong>Exhaust Valve:</strong> SEALED SHUT.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-amber-400 font-bold">&bull;</span>
+                      <span><strong>Piston:</strong> Traveling UP (BDC &rarr; TDC), compressing fuel mixture into compact clearance volume (11.0:1 ratio).</span>
+                    </li>
+                  </ul>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-amber-300/80 flex items-center justify-between">
+                  <span>Scooter Symptom:</span>
+                  <span className="text-slate-400 font-mono">No compression = kick limp</span>
+                </div>
+              </div>
+
+              {/* Step 3: Power / Combustion Stroke */}
+              <div 
+                onClick={() => handleJumpToStroke(370)}
+                className={`p-4 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                  strokePhase === 'Power'
+                    ? 'bg-rose-950/40 border-rose-500 ring-2 ring-rose-500/50 shadow-lg'
+                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-950/80'
+                }`}
+              >
+                {strokePhase === 'Power' && (
+                  <span className="absolute -top-2.5 right-3 bg-rose-500 text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
+                    Live Active Step
+                  </span>
+                )}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Flame className="w-3.5 h-3.5" />
+                      <span>Step 3: Power (Combustion)</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+                      360° – 540°
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-white mb-2">
+                    Ignition & Thermal Expansion
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-300">
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-rose-400 font-bold">&bull;</span>
+                      <span><strong>Spark Plug:</strong> Fires high-energy electric arc at TDC (~360°).</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-rose-400 font-bold">&bull;</span>
+                      <span><strong>Both Valves:</strong> SEALED SHUT against massive combustion pressures.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-rose-400 font-bold">&bull;</span>
+                      <span><strong>Piston:</strong> Blasted DOWN (TDC &rarr; BDC) by expanding gases, delivering engine torque to crankshaft.</span>
+                    </li>
+                  </ul>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-rose-300/80 flex items-center justify-between">
+                  <span>Scooter Symptom:</span>
+                  <span className="text-slate-400 font-mono">Fouled plug = misfire (palyado)</span>
+                </div>
+              </div>
+
+              {/* Step 4: Exhaust Stroke */}
+              <div 
+                onClick={() => handleJumpToStroke(630)}
+                className={`p-4 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                  strokePhase === 'Exhaust'
+                    ? 'bg-purple-950/40 border-purple-500 ring-2 ring-purple-500/50 shadow-lg'
+                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-950/80'
+                }`}
+              >
+                {strokePhase === 'Exhaust' && (
+                  <span className="absolute -top-2.5 right-3 bg-purple-500 text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
+                    Live Active Step
+                  </span>
+                )}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <RotateCw className="w-3.5 h-3.5" />
+                      <span>Step 4: Exhaust</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+                      540° – 720°
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-white mb-2">
+                    Scavenging & Burnt Gas Evacuation
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-300">
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-purple-400 font-bold">&bull;</span>
+                      <span><strong>Exhaust Valve:</strong> Fully OPEN (drops 9mm).</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-purple-400 font-bold">&bull;</span>
+                      <span><strong>Intake Valve:</strong> Firmly CLOSED.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-purple-400 font-bold">&bull;</span>
+                      <span><strong>Piston:</strong> Traveling UP (BDC &rarr; TDC), pushing spent exhaust gases out the header pipe and muffler.</span>
+                    </li>
+                  </ul>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-purple-300/80 flex items-center justify-between">
+                  <span>Scooter Symptom:</span>
+                  <span className="text-slate-400 font-mono">Carbon leak = exhaust backfire</span>
+                </div>
+              </div>
+
             </div>
           </div>
         </div>
