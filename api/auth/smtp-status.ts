@@ -5,8 +5,8 @@ dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 export default function handler(req: any, res: any) {
-  const user = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
-  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || 'mgrgyqlizrrpzmkd';
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER || '';
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '';
   const isConfigured = Boolean(user && pass && user.includes('@') && pass.trim().length >= 8);
 
   let maskedEmail: string | null = null;

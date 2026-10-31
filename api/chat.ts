@@ -3,9 +3,9 @@ import { GoogleGenAI } from '@google/genai';
 let aiClient: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI {
   if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6JnWT9vRJCWbHQ7WDHq66qquv7D5ROXfr2ayug5vVaevQ';
+    const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not set in environment');
+      throw new Error('GEMINI_API_KEY is not set in environment variables');
     }
     aiClient = new GoogleGenAI({
       apiKey,

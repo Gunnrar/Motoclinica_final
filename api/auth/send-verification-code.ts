@@ -7,8 +7,8 @@ dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 function getEmailTransporter() {
-  const user = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
-  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || 'mgrgyqlizrrpzmkd';
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER || '';
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '';
 
   if (!user || !pass) {
     return null;
@@ -56,7 +56,7 @@ export default async function handler(req: any, res: any) {
     const transporter = getEmailTransporter();
 
     if (transporter) {
-      const senderAddress = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
+      const senderAddress = process.env.GMAIL_USER || process.env.SMTP_USER || 'no-reply@motoclinica.ph';
       try {
         await transporter.sendMail({
           from: `"MotoClinica Philippines" <${senderAddress}>`,

@@ -25,8 +25,8 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // Helper to initialize Nodemailer Gmail SMTP transporter
 function getEmailTransporter() {
-  const user = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
-  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || 'mgrgyqlizrrpzmkd';
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER || '';
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '';
 
   if (!user || !pass) {
     return null;
@@ -46,9 +46,9 @@ function getEmailTransporter() {
 let aiClient: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI {
   if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6JnWT9vRJCWbHQ7WDHq66qquv7D5ROXfr2ayug5vVaevQ';
+    const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not set in environment');
+      throw new Error('GEMINI_API_KEY is not set in environment variables');
     }
     aiClient = new GoogleGenAI({
       apiKey,
@@ -69,8 +69,8 @@ app.get('/api/health', (req, res) => {
 
 // Check if Gmail SMTP is configured in .env
 app.get('/api/auth/smtp-status', (req, res) => {
-  const user = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
-  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || 'mgrgyqlizrrpzmkd';
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER || '';
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '';
   const isConfigured = Boolean(user && pass && user.includes('@') && pass.trim().length >= 8);
 
   let maskedEmail: string | null = null;

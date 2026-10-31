@@ -14,6 +14,7 @@ export interface VerificationRecord {
 
 declare global {
   var __motoclinicaFallbackOtpStore: Map<string, VerificationRecord> | undefined;
+  var __motoclinicaEphemeralOtpSecret: string | undefined;
 }
 if (!global.__motoclinicaFallbackOtpStore) {
   global.__motoclinicaFallbackOtpStore = new Map();
@@ -31,11 +32,30 @@ function getOtpFilePaths(): string[] {
   return paths;
 }
 
-const OTP_SECRET =
-  process.env.AUTH_SECRET ||
-  process.env.GMAIL_APP_PASSWORD ||
-  process.env.SMTP_PASS ||
-  'motoclinica-secure-otp-token-salt-ph-2026';
+/**
+ * Resolves the cryptographic secret used to sign and verify HMAC tokens.
+ * Strictly requires AUTH_SECRET in production/serverless environments.
+ */
+function getOtpSecret(): string {
+  const secret = process.env.AUTH_SECRET;
+  if (secret && secret.trim().length > 0) {
+    return secret.trim();
+  }
+
+  // Refuse to sign or verify tokens with insecure defaults in production
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    throw new Error('AUTH_SECRET environment variable is required for secure OTP token operations.');
+  }
+
+  // In local development only, use an ephemeral random secret per process and log a warning
+  if (!global.__motoclinicaEphemeralOtpSecret) {
+    global.__motoclinicaEphemeralOtpSecret = crypto.randomBytes(32).toString('hex');
+    console.warn(
+      '[SECURITY WARNING] AUTH_SECRET environment variable is not defined. Using an ephemeral in-memory secret for local development. Set AUTH_SECRET in your .env file.'
+    );
+  }
+  return global.__motoclinicaEphemeralOtpSecret;
+}
 
 /**
  * Generate a cryptographically signed HMAC token encapsulating email, code, and expiry.
@@ -45,7 +65,8 @@ export function generateVerificationToken(email: string, code: string, expiresAt
   const cleanEmail = email.trim().toLowerCase();
   const cleanCode = code.trim().replace(/[\s-]+/g, '');
   const payload = `${cleanEmail}|${cleanCode}|${expiresAt}`;
-  const hmac = crypto.createHmac('sha256', OTP_SECRET).update(payload).digest('hex');
+  const secret = getOtpSecret();
+  const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
   const tokenData = {
     email: cleanEmail,
     expiresAt,
@@ -83,8 +104,9 @@ export function verifyTokenCode(
       };
     }
 
+    const secret = getOtpSecret();
     const payload = `${cleanEmail}|${cleanCode}|${tokenData.expiresAt}`;
-    const expectedHmac = crypto.createHmac('sha256', OTP_SECRET).update(payload).digest('hex');
+    const expectedHmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
 
     const hmacBuf = Buffer.from(tokenData.hmac, 'hex');
     const expectedBuf = Buffer.from(expectedHmac, 'hex');
