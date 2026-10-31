@@ -18,7 +18,14 @@ import {
   UserPlus,
   LogOut,
   User as UserIcon,
-  Calculator
+  Calculator,
+  Menu,
+  X,
+  Home,
+  BookOpen,
+  Activity,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import { LaboratorySimulation, LabBenchMode } from './components/laboratory/LaboratorySimulation';
 import { AiChatbot } from './components/AiChatbot';
@@ -31,6 +38,8 @@ import { CostEstimator } from './components/tools/CostEstimator';
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'estimator' | 'login' | 'register'>('sim');
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState<boolean>(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [simBench, setSimBench] = useState<LabBenchMode>('3d-moto');
   const [selectedCardId, setSelectedCardId] = useState<number>(1);
   const [mediaFormat, setMediaFormat] = useState<'photo' | 'video'>('photo');
@@ -93,14 +102,133 @@ export default function App() {
     );
   };
 
+  interface SidebarNavItem {
+    id: string;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string | null;
+    badgeStyle?: string;
+    isActive: boolean;
+    isHighlight?: boolean;
+    onClick: () => void;
+  }
+
+  interface SidebarNavSection {
+    title: string;
+    items: SidebarNavItem[];
+  }
+
+  const sidebarNavSections: SidebarNavSection[] = [
+    {
+      title: 'Manuals & Triage',
+      items: [
+        {
+          id: 'home',
+          label: 'Overview',
+          icon: <Home className="w-4 h-4 shrink-0" />,
+          badge: null,
+          badgeStyle: '',
+          isActive: currentTab === 'home',
+          onClick: () => { setCurrentTab('home'); setIsMobileMenuOpen(false); },
+        },
+        {
+          id: 'browse',
+          label: 'Fix Card Library',
+          icon: <BookOpen className="w-4 h-4 shrink-0" />,
+          badge: '15 Cards',
+          badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
+          isActive: currentTab === 'browse' || currentTab === 'detail',
+          onClick: () => { setCurrentTab('browse'); setIsMobileMenuOpen(false); },
+        },
+        {
+          id: 'triage',
+          label: 'Symptom Triage',
+          icon: <Activity className="w-4 h-4 shrink-0" />,
+          badge: 'Diagnostic',
+          badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200',
+          isActive: currentTab === 'triage',
+          onClick: () => { setCurrentTab('triage'); setIsMobileMenuOpen(false); },
+        },
+      ],
+    },
+    {
+      title: 'Workshop Tools',
+      items: [
+        {
+          id: 'sim',
+          label: 'Workshop Simulator',
+          icon: <FlaskConical className="w-4 h-4 shrink-0 text-rose-500" />,
+          badge: '3D Lab',
+          badgeStyle: 'bg-rose-50 text-rose-700 border-rose-200 font-bold',
+          isActive: currentTab === 'sim' || currentTab === 'lab',
+          onClick: () => { setSimBench('3d-moto'); setCurrentTab('sim'); setIsMobileMenuOpen(false); },
+        },
+        {
+          id: 'estimator',
+          label: 'Anti-Taga Price Guide',
+          icon: <Calculator className="w-4 h-4 shrink-0 text-emerald-600" />,
+          badge: '₱ Guide',
+          badgeStyle: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold',
+          isActive: currentTab === 'estimator',
+          onClick: () => { setCurrentTab('estimator'); setIsMobileMenuOpen(false); },
+        },
+        {
+          id: 'history',
+          label: 'Service Tracker',
+          icon: <ClipboardList className="w-4 h-4 shrink-0 text-amber-600" />,
+          badge: 'PMS',
+          badgeStyle: 'bg-amber-50 text-amber-800 border-amber-200',
+          isActive: currentTab === 'history',
+          onClick: () => { setCurrentTab('history'); setIsMobileMenuOpen(false); },
+        },
+      ],
+    },
+    {
+      title: 'Emergency Response',
+      items: [
+        {
+          id: 'emergency',
+          label: 'Roadside SOS',
+          icon: <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 animate-pulse" />,
+          badge: '30-Sec',
+          badgeStyle: 'bg-rose-600 text-white font-bold',
+          isActive: false,
+          isHighlight: true,
+          onClick: () => { setIsEmergencyModalOpen(true); setIsMobileMenuOpen(false); },
+        },
+      ],
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
-      {/* Editorial Navigation Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-6">
+      {/* Sleek, Uncluttered Top Header */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div className="w-full px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {/* Mobile menu hamburger toggle button */}
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              title="Toggle Navigation Menu"
+              aria-label="Toggle Navigation Menu"
+            >
+              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+
+            {/* Desktop sidebar collapse/expand toggle button */}
+            <button
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              className="hidden md:flex p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              title={isSidebarCollapsed ? "Expand Sidebar Navigation" : "Collapse Sidebar Navigation"}
+              aria-label="Toggle Sidebar Navigation"
+            >
+              {isSidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
+            </button>
+
+            {/* Brand Logo */}
             <button 
-              onClick={() => setCurrentTab('home')}
+              onClick={() => { setCurrentTab('home'); setIsMobileMenuOpen(false); }}
               className="flex items-baseline gap-2 cursor-pointer focus:outline-none"
               id="header-brand-logo"
             >
@@ -109,67 +237,14 @@ export default function App() {
                 PH Capstone
               </span>
             </button>
-
-            <nav className="hidden md:flex items-center gap-1">
-              <button
-                onClick={() => setCurrentTab('home')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${
-                  currentTab === 'home' ? 'text-slate-900 bg-slate-100' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Overview
-              </button>
-              <button
-                onClick={() => setCurrentTab('browse')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${
-                  currentTab === 'browse' || currentTab === 'detail' ? 'text-slate-900 bg-slate-100' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Fix Card Library
-              </button>
-              <button
-                onClick={() => setCurrentTab('triage')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${
-                  currentTab === 'triage' ? 'text-slate-900 bg-slate-100' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Symptom Triage
-              </button>
-              <button
-                onClick={() => setCurrentTab('estimator')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  currentTab === 'estimator' ? 'text-emerald-900 bg-emerald-100/80 border border-emerald-200' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Calculator className="w-3.5 h-3.5 text-emerald-600" />
-                Fair-Price Guide
-              </button>
-              <button
-                onClick={() => setCurrentTab('history')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  currentTab === 'history' ? 'text-amber-900 bg-amber-100/80 border border-amber-200' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <ClipboardList className="w-3.5 h-3.5 text-amber-600" />
-                Service Tracker
-              </button>
-              <button
-                onClick={() => setCurrentTab('sim')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  currentTab === 'sim' || currentTab === 'lab' ? 'text-rose-900 bg-rose-100/70 border border-rose-200' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <FlaskConical className="w-3.5 h-3.5 text-rose-600" />
-                Workshop Simulator
-              </button>
-            </nav>
           </div>
 
+          {/* Header Right Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
             {/* 🚨 Emergency Roadside SOS Button */}
             <button 
               onClick={() => setIsEmergencyModalOpen(true)}
-              className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold text-xs px-2.5 sm:px-3 py-2 rounded-md shadow-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold text-xs px-2.5 sm:px-3.5 py-2 rounded-lg shadow-xs transition-colors cursor-pointer"
               title="Open 30-Second Roadside Breakdown Triage"
             >
               <AlertTriangle className="w-3.5 h-3.5 text-white animate-pulse" />
@@ -177,16 +252,7 @@ export default function App() {
               <span className="sm:hidden">🚨 SOS</span>
             </button>
 
-            <button 
-              onClick={() => setCurrentTab('history')}
-              className="hidden sm:flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-xs"
-              title="Open Local Service History Tracker"
-            >
-              <ClipboardList className="w-3.5 h-3.5 text-amber-600" />
-              <span>Service Tracker</span>
-            </button>
-
-            {/* Auth Actions in Header */}
+            {/* User Auth In Header */}
             {currentUser ? (
               <div className="flex items-center gap-2 border-l border-slate-200 pl-2 sm:pl-3">
                 <div 
@@ -257,79 +323,278 @@ export default function App() {
             )}
           </div>
         </div>
-
-        {/* Mobile Navigation Sub-bar */}
-        <div className="md:hidden flex items-center gap-1 overflow-x-auto px-4 py-2 bg-slate-50 border-t border-slate-100 text-xs font-semibold no-scrollbar">
-          <button
-            onClick={() => setIsEmergencyModalOpen(true)}
-            className="px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 bg-rose-600 text-white font-bold"
-            title="Roadside Breakdown Quick Triage"
-          >
-            <AlertTriangle className="w-3 h-3 text-white" />
-            <span>🚨 SOS</span>
-          </button>
-          <button
-            onClick={() => setCurrentTab('home')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap ${currentTab === 'home' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
-          >
-            Overview
-          </button>
-          <button
-            onClick={() => setCurrentTab('browse')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap ${currentTab === 'browse' || currentTab === 'detail' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
-          >
-            Fix Cards
-          </button>
-          <button
-            onClick={() => setCurrentTab('estimator')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'estimator' ? 'bg-emerald-600 text-white' : 'text-emerald-800 bg-emerald-50'}`}
-          >
-            <Calculator className="w-3 h-3" />
-            Fair-Price
-          </button>
-          <button
-            onClick={() => setCurrentTab('sim')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'sim' || currentTab === 'lab' ? 'bg-rose-600 text-white' : 'text-rose-700 bg-rose-50'}`}
-          >
-            <FlaskConical className="w-3 h-3" />
-            Simulator & Lab
-          </button>
-          <button
-            onClick={() => setCurrentTab('triage')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap ${currentTab === 'triage' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
-          >
-            Triage
-          </button>
-          <button
-            onClick={() => setCurrentTab('history')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'history' ? 'bg-amber-600 text-white' : 'text-amber-800 bg-amber-50'}`}
-          >
-            <ClipboardList className="w-3 h-3" />
-            Tracker
-          </button>
-          {currentUser ? (
-            <button
-              onClick={handleLogout}
-              className="px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 text-slate-600 hover:text-rose-600"
-              title="Sign Out"
-            >
-              <LogOut className="w-3 h-3 text-rose-500" />
-              <span>Sign Out ({currentUser.name.split(' ')[0]})</span>
-            </button>
-          ) : (
-            <button
-              onClick={() => setCurrentTab('login')}
-              className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'login' || currentTab === 'register' ? 'bg-slate-900 text-white' : 'text-slate-700 bg-slate-100'}`}
-            >
-              <LogIn className="w-3 h-3" />
-              <span>Log In</span>
-            </button>
-          )}
-        </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+      {/* App Workspace Layout: Left Sidebar Navigation + Main Content Area */}
+      <div className="flex-1 flex min-h-[calc(100vh-4rem)] relative">
+        {/* DESKTOP SIDEBAR */}
+        <aside 
+          className={`hidden md:flex flex-col bg-white border-r border-slate-200 sticky top-16 h-[calc(100vh-4rem)] shrink-0 z-30 transition-all duration-200 ${
+            isSidebarCollapsed ? 'w-20' : 'w-64'
+          }`}
+        >
+          {/* Scrollable Navigation Links */}
+          <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 no-scrollbar">
+            {sidebarNavSections.map((section, sIdx) => (
+              <div key={sIdx}>
+                {!isSidebarCollapsed && (
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 mb-1.5">
+                    {section.title}
+                  </div>
+                )}
+                {isSidebarCollapsed && sIdx > 0 && (
+                  <div className="w-8 h-px bg-slate-200 mx-auto my-2" />
+                )}
+                <div className="space-y-1">
+                  {section.items.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={item.onClick}
+                      title={isSidebarCollapsed ? item.label : undefined}
+                      className={`w-full flex items-center transition-all cursor-pointer rounded-xl ${
+                        isSidebarCollapsed
+                          ? 'h-11 w-11 mx-auto justify-center relative'
+                          : 'justify-between px-3 py-2.5 text-xs'
+                      } ${
+                        item.isActive 
+                          ? 'bg-slate-900 text-white font-bold shadow-xs' 
+                          : item.isHighlight
+                            ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-semibold'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className={item.isActive ? 'text-white' : ''}>{item.icon}</span>
+                        {!isSidebarCollapsed && (
+                          <span className="truncate">{item.label}</span>
+                        )}
+                      </div>
+                      {!isSidebarCollapsed && item.badge && (
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                          item.isActive 
+                            ? 'bg-white/20 text-white border-white/30' 
+                            : item.badgeStyle
+                        }`}>
+                          {item.badge}
+                        </span>
+                      )}
+                      {isSidebarCollapsed && item.badge && !item.isActive && (
+                        <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Sidebar Footer */}
+          <div className="p-3 border-t border-slate-200 bg-slate-50/70">
+            {currentUser ? (
+              !isSidebarCollapsed ? (
+                <div className="flex items-center justify-between p-2 bg-white border border-slate-200 rounded-xl shadow-2xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className={`w-8 h-8 rounded-lg ${currentUser.authProvider === 'google' ? 'bg-blue-600' : 'bg-rose-600'} text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs`}>
+                      {currentUser.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-slate-900 truncate flex items-center gap-1">
+                        <span>{currentUser.name}</span>
+                        {currentUser.authProvider === 'google' && (
+                          <span title="Google Verified Account" className="text-blue-600 font-extrabold text-[10px]">✓</span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-medium capitalize truncate">
+                        {currentUser.role} &bull; {currentUser.skillTier}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                    title="Sign Out"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1">
+                  <div 
+                    className={`w-9 h-9 rounded-xl ${currentUser.authProvider === 'google' ? 'bg-blue-600' : 'bg-rose-600'} text-white flex items-center justify-center font-bold text-xs shadow-xs cursor-default`}
+                    title={`${currentUser.name} (${currentUser.role})`}
+                  >
+                    {currentUser.name.charAt(0).toUpperCase()}
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                    title="Sign Out"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )
+            ) : (
+              !isSidebarCollapsed ? (
+                <div className="space-y-1.5">
+                  <button
+                    onClick={() => { setCurrentTab('login'); setIsMobileMenuOpen(false); }}
+                    className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Log In</span>
+                  </button>
+                  <button
+                    onClick={() => { setCurrentTab('register'); setIsMobileMenuOpen(false); }}
+                    className="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Register</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2">
+                  <button
+                    onClick={() => { setCurrentTab('login'); setIsMobileMenuOpen(false); }}
+                    className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+                    title="Log In"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => { setCurrentTab('register'); setIsMobileMenuOpen(false); }}
+                    className="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center transition-colors cursor-pointer"
+                    title="Register"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )
+            )}
+          </div>
+        </aside>
+
+        {/* MOBILE SLIDE-OVER DRAWER */}
+        {isMobileMenuOpen && (
+          <div className="md:hidden fixed inset-0 z-50 flex">
+            {/* Backdrop */}
+            <div 
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+              onClick={() => setIsMobileMenuOpen(false)}
+            />
+            {/* Drawer Panel */}
+            <aside className="relative flex-1 flex flex-col max-w-xs w-full bg-white h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">
+              {/* Drawer Header */}
+              <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-lg font-extrabold tracking-tight text-slate-900">MotoClinica</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                    Menu
+                  </span>
+                </div>
+                <button
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Drawer Navigation Links */}
+              <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+                {sidebarNavSections.map((section, sIdx) => (
+                  <div key={sIdx}>
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 mb-1.5">
+                      {section.title}
+                    </div>
+                    <div className="space-y-1">
+                      {section.items.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={item.onClick}
+                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-all cursor-pointer ${
+                            item.isActive 
+                              ? 'bg-slate-900 text-white font-bold shadow-xs' 
+                              : item.isHighlight
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200 font-semibold'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-semibold'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className={item.isActive ? 'text-white' : ''}>{item.icon}</span>
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                          {item.badge && (
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                              item.isActive 
+                                ? 'bg-white/20 text-white border-white/30' 
+                                : item.badgeStyle
+                            }`}>
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Drawer Footer User Card */}
+              <div className="p-3 border-t border-slate-200 bg-slate-50">
+                {currentUser ? (
+                  <div className="flex items-center justify-between p-2 bg-white border border-slate-200 rounded-xl shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className={`w-8 h-8 rounded-lg ${currentUser.authProvider === 'google' ? 'bg-blue-600' : 'bg-rose-600'} text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs`}>
+                        {currentUser.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-slate-900 truncate flex items-center gap-1">
+                          <span>{currentUser.name}</span>
+                          {currentUser.authProvider === 'google' && (
+                            <span title="Google Verified Account" className="text-blue-600 font-extrabold text-[10px]">✓</span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-medium capitalize truncate">
+                          {currentUser.role} &bull; {currentUser.skillTier}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                      title="Sign Out"
+                    >
+                      <LogOut className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <button
+                      onClick={() => { setCurrentTab('login'); setIsMobileMenuOpen(false); }}
+                      className="w-full py-2 px-3 bg-slate-900 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      <span>Log In</span>
+                    </button>
+                    <button
+                      onClick={() => { setCurrentTab('register'); setIsMobileMenuOpen(false); }}
+                      className="w-full py-2 px-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Register</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* MAIN SCROLLABLE CONTENT AREA */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {/* TAB: HOME / LANDING VIEW */}
         {currentTab === 'home' && (
@@ -1335,6 +1600,8 @@ export default function App() {
           </div>
         </div>
       </footer>
+        </div>
+      </div>
 
       {/* Emergency Roadside Quick Triage Modal */}
       <EmergencyRoadsideModal
