@@ -147,6 +147,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [skillTier, setSkillTier] = useState<'beginner' | 'intermediate' | 'advanced'>('beginner');
   const [termsAgreed, setTermsAgreed] = useState(true);
 
+  // Registration OTP step state
+  const [regStep, setRegStep] = useState<'form' | 'verify'>('form');
+  const [regOtpCode, setRegOtpCode] = useState('');
+  const [regOtpCountdown, setRegOtpCountdown] = useState<number>(0);
+  const [regDevCode, setRegDevCode] = useState<string | null>(null);
+
   // UI state
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -194,6 +200,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return () => clearTimeout(timer);
     }
   }, [resendCountdown]);
+
+  // Countdown timer for registration OTP resend
+  useEffect(() => {
+    if (regOtpCountdown > 0) {
+      const timer = setTimeout(() => setRegOtpCountdown(prev => prev - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [regOtpCountdown]);
 
   const handleSelectGoogleAccount = (googleUser: UserAccount) => {
     setIsGoogleVerifying(true);
@@ -457,10 +471,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }, 400);
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setIsLoading(true);
+    setSuccessMessage(null);
 
     const nameClean = regName.trim();
     const emailClean = regEmail.trim().toLowerCase();
@@ -468,42 +482,103 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     if (!nameClean) {
       setError('Please enter your full name or workshop callsign.');
-      setIsLoading(false);
       return;
     }
 
     if (!emailClean || !emailClean.includes('@')) {
       setError('Please enter a valid email address.');
-      setIsLoading(false);
       return;
     }
 
     if (passwordClean.length < 6) {
       setError('Password must be at least 6 characters long.');
-      setIsLoading(false);
       return;
     }
 
     if (passwordClean !== regConfirmPassword.trim()) {
       setError('Passwords do not match. Please verify your password.');
-      setIsLoading(false);
       return;
     }
 
     if (!termsAgreed) {
       setError('Please acknowledge the advisory safety guideline terms.');
-      setIsLoading(false);
       return;
     }
 
-    setTimeout(() => {
-      const users = getRegisteredUsers();
-      if (users.some(u => u.email.toLowerCase() === emailClean)) {
-        setError('An account with this email address already exists. Please sign in instead.');
-        setIsLoading(false);
-        return;
+    const users = getRegisteredUsers();
+    if (users.some(u => u.email.toLowerCase() === emailClean)) {
+      setError('An account with this email address already exists. Please sign in instead.');
+      return;
+    }
+
+    setIsLoading(true);
+    setSuccessMessage(`Dispatching 6-digit verification code directly to ${emailClean}...`);
+
+    try {
+      const res = await fetch('/api/auth/send-verification-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailClean, name: nameClean }),
+      });
+
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Server connection was interrupted. Please try again.');
       }
 
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to dispatch verification code');
+      }
+
+      setRegStep('verify');
+      setRegOtpCountdown(60);
+      setRegDevCode(data.devCode || null);
+      setSuccessMessage(`✓ Verification code dispatched to ${emailClean}! Please check your email inbox.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error sending verification code';
+      setError(msg);
+      setSuccessMessage(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCompleteRegisterOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const codeClean = regOtpCode.trim().replace(/\s+/g, '');
+    const emailClean = regEmail.trim().toLowerCase();
+    const nameClean = regName.trim();
+
+    if (!codeClean || codeClean.length !== 6) {
+      setError('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+    setSuccessMessage('Verifying code & activating your account...');
+
+    try {
+      const res = await fetch('/api/auth/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailClean, code: codeClean }),
+      });
+
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Invalid verification response from server.');
+      }
+
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'Invalid verification code. Please check the code in your email.');
+      }
+
+      const users = getRegisteredUsers();
       const newUser: UserAccount = {
         id: Date.now(),
         name: nameClean,
@@ -512,17 +587,60 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         skillTier,
         scooterModel,
         createdAt: new Date().toISOString().split('T')[0],
+        isVerified: true,
       };
 
       const updatedUsers = [...users, newUser];
       localStorage.setItem('motoclinica_registered_users', JSON.stringify(updatedUsers));
 
-      setSuccessMessage(`Account created successfully! Welcome to MotoClinica, ${newUser.name}.`);
+      setSuccessMessage(`✓ Account verified and activated! Welcome to MotoClinica, ${newUser.name}.`);
       setTimeout(() => {
         setIsLoading(false);
         onLoginSuccess(newUser);
       }, 700);
-    }, 450);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Verification failed';
+      setError(msg);
+      setSuccessMessage(null);
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendRegisterOtp = async () => {
+    if (regOtpCountdown > 0 || isLoading) return;
+    const emailClean = regEmail.trim().toLowerCase();
+    const nameClean = regName.trim();
+
+    setIsLoading(true);
+    setError(null);
+    setSuccessMessage('Dispatching a fresh 6-digit code...');
+
+    try {
+      const res = await fetch('/api/auth/send-verification-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailClean, name: nameClean }),
+      });
+
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Connection error. Please try again.');
+      }
+
+      if (!res.ok) throw new Error(data?.error || 'Failed to resend code');
+
+      setRegOtpCountdown(60);
+      setRegDevCode(data.devCode || null);
+      setSuccessMessage(`✓ Fresh code dispatched to ${emailClean}!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to resend';
+      setError(msg);
+      setSuccessMessage(null);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -810,6 +928,87 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   )}
                 </button>
               </form>
+            ) : regStep === 'verify' ? (
+              /* ===================== REGISTER OTP VERIFICATION ===================== */
+              <form onSubmit={handleCompleteRegisterOtp} className="space-y-4">
+                <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-2">
+                  <div className="w-12 h-12 rounded-full bg-rose-600 text-white flex items-center justify-center mx-auto shadow-md shadow-rose-900/20">
+                    <Mail className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Verify Your Email Address
+                  </h3>
+                  <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+                    A real 6-digit verification code has been dispatched directly to <strong className="text-slate-900 font-bold">{regEmail}</strong>.
+                    <br />
+                    <span className="text-[11px] text-slate-500">Please check your inbox (and spam/junk folder).</span>
+                  </p>
+                </div>
+
+                <div className="max-w-xs mx-auto space-y-2">
+                  <label className="block text-xs font-bold text-slate-700 text-center uppercase tracking-wider">
+                    Enter 6-Digit Verification Code
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={regOtpCode}
+                    onChange={(e) => setRegOtpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="• • • • • •"
+                    required
+                    autoFocus
+                    className="w-full text-center font-mono text-2xl font-black tracking-[8px] bg-slate-50 border-2 border-slate-300 rounded-xl px-4 py-3 text-slate-900 focus:bg-white focus:outline-none focus:border-rose-600 transition-all shadow-inner"
+                  />
+                  {regDevCode && (
+                    <div className="text-[11px] text-center text-slate-500 bg-slate-100 p-1.5 rounded-lg border border-slate-200 flex items-center justify-between">
+                      <span>Dev Fallback: <strong className="font-mono text-blue-700">{regDevCode}</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => setRegOtpCode(regDevCode)}
+                        className="font-bold text-rose-600 underline text-[10px] cursor-pointer"
+                      >
+                        Auto-fill
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isLoading || regOtpCode.trim().length !== 6}
+                    className="w-full py-3 px-4 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-300 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {isLoading ? (
+                      <span>Activating Your Account...</span>
+                    ) : (
+                      <>
+                        <span>Verify & Complete Registration</span>
+                        <CheckCircle2 className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between text-xs pt-1 px-1">
+                    <button
+                      type="button"
+                      onClick={() => setRegStep('form')}
+                      className="text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                    >
+                      &larr; Edit Registration Info
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={regOtpCountdown > 0 || isLoading}
+                      onClick={handleResendRegisterOtp}
+                      className="text-rose-600 hover:text-rose-700 font-bold disabled:text-slate-400 disabled:no-underline underline cursor-pointer"
+                    >
+                      {regOtpCountdown > 0 ? `Resend code in ${regOtpCountdown}s` : 'Resend Code'}
+                    </button>
+                  </div>
+                </div>
+              </form>
             ) : (
               /* ===================== REGISTER FORM ===================== */
               <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
@@ -973,11 +1172,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   className="w-full py-3 px-4 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-400 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isLoading ? (
-                    <span>Registering Rider Account...</span>
+                    <span>Dispatching Verification Code...</span>
                   ) : (
                     <>
-                      <span>Create Rider Account</span>
-                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Verify Email & Create Rider Account</span>
+                      <Mail className="w-3.5 h-3.5" />
                     </>
                   )}
                 </button>
@@ -994,6 +1193,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   type="button"
                   onClick={() => {
                     setMode('register');
+                    setRegStep('form');
                     setError(null);
                   }}
                   className="text-rose-600 hover:text-rose-700 font-bold hover:underline cursor-pointer"
@@ -1008,6 +1208,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   type="button"
                   onClick={() => {
                     setMode('login');
+                    setRegStep('form');
                     setError(null);
                   }}
                   className="text-rose-600 hover:text-rose-700 font-bold hover:underline cursor-pointer"
