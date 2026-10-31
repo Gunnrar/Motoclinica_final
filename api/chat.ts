@@ -86,7 +86,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const { messages, systemInstruction, model = 'gemini-2.5-flash' } = req.body || {};
+    const { messages, systemInstruction, model = 'gemini-3.5-flash' } = req.body || {};
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: 'Messages array is required' });
@@ -104,25 +104,39 @@ export default async function handler(req: any, res: any) {
       ? `${MOTOCLINICA_SYSTEM_INSTRUCTION}\n\nAdditional Workshop Context:\n${systemInstruction}`
       : MOTOCLINICA_SYSTEM_INSTRUCTION;
 
-    let replyText = 'No response generated.';
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config: { systemInstruction: systemPrompt },
-      });
-      replyText = response.text || replyText;
-    } catch (modelErr: unknown) {
-      console.warn(`Primary model "${model}" failed, trying fallback:`, modelErr);
-      const fallbackResponse = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents,
-        config: { systemInstruction: systemPrompt },
-      });
-      replyText = fallbackResponse.text || replyText;
+    // Ordered list of candidate models (avoiding deprecated gemini-2.5-flash / gemini-2.0-flash)
+    const candidateModels = [
+      model,
+      'gemini-3.5-flash',
+      'gemini-3.8-flash',
+    ].filter((m, idx, arr) => m && arr.indexOf(m) === idx && m !== 'gemini-2.5-flash' && m !== 'gemini-2.0-flash');
+
+    let replyText = '';
+    let lastError: any = null;
+
+    for (const targetModel of candidateModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model: targetModel,
+          contents,
+          config: { systemInstruction: systemPrompt },
+        });
+        if (response.text) {
+          replyText = response.text;
+          lastError = null;
+          break;
+        }
+      } catch (modelErr: any) {
+        lastError = modelErr;
+        console.warn(`Model "${targetModel}" failed, trying next candidate...`, modelErr?.message || modelErr);
+      }
     }
 
-    return res.status(200).json({ text: replyText });
+    if (!replyText && lastError) {
+      throw lastError;
+    }
+
+    return res.status(200).json({ text: replyText || 'Diagnostic response completed.' });
   } catch (err: unknown) {
     console.error('Error in /api/chat:', err);
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
