@@ -135,6 +135,8 @@ export default async function handler(req: any, res: any) {
       model,
       'gemini-3.5-flash',
       'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
     ].filter((m, idx, arr) => m && arr.indexOf(m) === idx && m !== 'gemini-2.5-flash' && m !== 'gemini-2.0-flash');
 
     let replyText = '';
