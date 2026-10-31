@@ -17,16 +17,20 @@ import {
   LogIn,
   UserPlus,
   LogOut,
-  User as UserIcon
+  User as UserIcon,
+  Calculator
 } from 'lucide-react';
 import { LaboratorySimulation, LabBenchMode } from './components/laboratory/LaboratorySimulation';
 import { AiChatbot } from './components/AiChatbot';
 import { ServiceHistoryTracker } from './components/ServiceHistoryTracker';
 import { AuthPage, UserAccount } from './components/auth/AuthPage';
 import { FIX_CARDS_LIBRARY, FixCardData } from './data/fixCards';
+import { EmergencyRoadsideModal } from './components/emergency/EmergencyRoadsideModal';
+import { CostEstimator } from './components/tools/CostEstimator';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'login' | 'register'>('sim');
+  const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'estimator' | 'login' | 'register'>('sim');
+  const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState<boolean>(false);
   const [simBench, setSimBench] = useState<LabBenchMode>('3d-moto');
   const [selectedCardId, setSelectedCardId] = useState<number>(1);
   const [mediaFormat, setMediaFormat] = useState<'photo' | 'video'>('photo');
@@ -132,6 +136,15 @@ export default function App() {
                 Symptom Triage
               </button>
               <button
+                onClick={() => setCurrentTab('estimator')}
+                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+                  currentTab === 'estimator' ? 'text-emerald-900 bg-emerald-100/80 border border-emerald-200' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+                Fair-Price Guide
+              </button>
+              <button
                 onClick={() => setCurrentTab('history')}
                 className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
                   currentTab === 'history' ? 'text-amber-900 bg-amber-100/80 border border-amber-200' : 'text-slate-600 hover:text-slate-900'
@@ -153,6 +166,17 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* 🚨 Emergency Roadside SOS Button */}
+            <button 
+              onClick={() => setIsEmergencyModalOpen(true)}
+              className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold text-xs px-2.5 sm:px-3 py-2 rounded-md shadow-xs transition-colors cursor-pointer"
+              title="Open 30-Second Roadside Breakdown Triage"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-white animate-pulse" />
+              <span className="hidden sm:inline">🚨 Roadside SOS</span>
+              <span className="sm:hidden">🚨 SOS</span>
+            </button>
+
             <button 
               onClick={() => setCurrentTab('history')}
               className="hidden sm:flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-xs"
@@ -237,6 +261,14 @@ export default function App() {
         {/* Mobile Navigation Sub-bar */}
         <div className="md:hidden flex items-center gap-1 overflow-x-auto px-4 py-2 bg-slate-50 border-t border-slate-100 text-xs font-semibold no-scrollbar">
           <button
+            onClick={() => setIsEmergencyModalOpen(true)}
+            className="px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 bg-rose-600 text-white font-bold"
+            title="Roadside Breakdown Quick Triage"
+          >
+            <AlertTriangle className="w-3 h-3 text-white" />
+            <span>🚨 SOS</span>
+          </button>
+          <button
             onClick={() => setCurrentTab('home')}
             className={`px-2.5 py-1 rounded-md whitespace-nowrap ${currentTab === 'home' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
           >
@@ -247,6 +279,13 @@ export default function App() {
             className={`px-2.5 py-1 rounded-md whitespace-nowrap ${currentTab === 'browse' || currentTab === 'detail' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
           >
             Fix Cards
+          </button>
+          <button
+            onClick={() => setCurrentTab('estimator')}
+            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'estimator' ? 'bg-emerald-600 text-white' : 'text-emerald-800 bg-emerald-50'}`}
+          >
+            <Calculator className="w-3 h-3" />
+            Fair-Price
           </button>
           <button
             onClick={() => setCurrentTab('sim')}
@@ -298,9 +337,19 @@ export default function App() {
             {/* Hero */}
             <section className="pb-12 mb-12 border-b border-slate-200">
               <div className="max-w-3xl">
-                <span className="inline-block text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded border border-slate-200 mb-4">
-                  Automatic Scooter Maintenance Platform
-                </span>
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <span className="inline-block text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded border border-slate-200">
+                    Automatic Scooter Maintenance Platform
+                  </span>
+                  <button 
+                    onClick={() => setIsEmergencyModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-full border border-rose-200 transition-colors cursor-pointer"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                    <span>🚨 Stuck on the road right now? 30-Sec Triage &rarr;</span>
+                  </button>
+                </div>
+
                 <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 mb-4 leading-tight">
                   Precision Workshop Guides for Philippine Scooter Riders
                 </h1>
@@ -310,30 +359,110 @@ export default function App() {
                 <div className="flex flex-wrap gap-3">
                   <button
                     onClick={() => setCurrentTab('browse')}
-                    className="bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors"
+                    className="bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors shadow-xs"
                   >
                     Browse Fix Cards
                   </button>
                   <button
+                    onClick={() => setCurrentTab('estimator')}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Calculator className="w-4 h-4 text-emerald-200" />
+                    Anti-Taga Fair-Price Guide
+                  </button>
+                  <button
+                    onClick={() => setIsEmergencyModalOpen(true)}
+                    className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-xs"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-white animate-pulse" />
+                    🚨 Roadside SOS
+                  </button>
+                  <button
                     onClick={() => setCurrentTab('history')}
-                    className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-sm"
+                    className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-xs"
                   >
                     <ClipboardList className="w-4 h-4 text-amber-400" />
                     Service History Tracker
                   </button>
                   <button
                     onClick={() => { setSimBench('3d-moto'); setCurrentTab('sim'); }}
-                    className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-sm"
+                    className="bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-xs"
                   >
-                    <FlaskConical className="w-4 h-4 text-white" />
-                    Workshop Simulator & 3D Lab
+                    <FlaskConical className="w-4 h-4 text-rose-400" />
+                    Workshop Simulator
                   </button>
                   <button
                     onClick={() => setCurrentTab('triage')}
-                    className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold px-5 py-2.5 rounded-md transition-colors"
+                    className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold px-5 py-2.5 rounded-md transition-colors shadow-xs"
                   >
-                    Launch Symptom Triage
+                    Symptom Triage
                   </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Beginner Rider Protection Suite */}
+            <section className="mb-12">
+              <div className="mb-6 flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-rose-700">Beginner Rider Protection</span>
+                  <h2 className="text-2xl font-bold text-slate-900 mt-1">Never Get Stranded. Never Get Overcharged.</h2>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Card 1: Roadside Breakdown Triage */}
+                <div 
+                  onClick={() => setIsEmergencyModalOpen(true)}
+                  className="bg-gradient-to-br from-rose-50 to-white border-2 border-rose-200 hover:border-rose-400 rounded-xl p-6 shadow-sm cursor-pointer transition-all hover:shadow-md group"
+                >
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                      🚨
+                    </div>
+                    <span className="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+                      Emergency SOS
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-2 group-hover:text-rose-700 transition-colors flex items-center gap-2">
+                    "Stuck on the Road" Quick Triage
+                    <ChevronRight className="w-4 h-4 text-rose-600 group-hover:translate-x-1 transition-transform" />
+                  </h3>
+                  <p className="text-sm text-slate-600 mb-4 leading-relaxed">
+                    Motorcycle died on the road or won't start in traffic? Rapid 30-second checklist covers kill switches, spark plug boots, vacuum locks, and starter relay issues before paying for towing.
+                  </p>
+                  <div className="flex flex-wrap gap-2 text-xs font-semibold text-rose-800">
+                    <span className="bg-white/80 px-2 py-1 rounded border border-rose-100">📞 MMDA 136 & 911 Hotlines</span>
+                    <span className="bg-white/80 px-2 py-1 rounded border border-rose-100">🛑 When to STOP & Tow</span>
+                    <span className="bg-white/80 px-2 py-1 rounded border border-rose-100">⚡ 30-Sec Fixes</span>
+                  </div>
+                </div>
+
+                {/* Card 2: Anti-Taga Price Estimator */}
+                <div 
+                  onClick={() => setCurrentTab('estimator')}
+                  className="bg-gradient-to-br from-emerald-50 to-white border-2 border-emerald-200 hover:border-emerald-400 rounded-xl p-6 shadow-sm cursor-pointer transition-all hover:shadow-md group"
+                >
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                      ₱
+                    </div>
+                    <span className="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Fair-Price Shield
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-2 group-hover:text-emerald-700 transition-colors flex items-center gap-2">
+                    "Anti-Taga" Labor & Parts Price Guide
+                    <ChevronRight className="w-4 h-4 text-emerald-600 group-hover:translate-x-1 transition-transform" />
+                  </h3>
+                  <p className="text-sm text-slate-600 mb-4 leading-relaxed">
+                    Calibrated Philippine market pricing for oils, CVT tuning, brake pads, and labor rates. Generate estimated totals before entering a motorcycle repair shop.
+                  </p>
+                  <div className="flex flex-wrap gap-2 text-xs font-semibold text-emerald-800">
+                    <span className="bg-white/80 px-2 py-1 rounded border border-emerald-100">💰 19 Service Items</span>
+                    <span className="bg-white/80 px-2 py-1 rounded border border-emerald-100">⚠️ Overcharge Warnings</span>
+                    <span className="bg-white/80 px-2 py-1 rounded border border-emerald-100">📋 Copy Quote for Mechanic</span>
+                  </div>
                 </div>
               </div>
             </section>
@@ -1163,6 +1292,16 @@ export default function App() {
           />
         )}
 
+        {/* TAB: ANTI-TAGA FAIR-PRICE & LABOR ESTIMATOR */}
+        {currentTab === 'estimator' && (
+          <CostEstimator 
+            onOpenFixCard={(cardId) => {
+              setSelectedCardId(cardId);
+              setCurrentTab('detail');
+            }}
+          />
+        )}
+
         {/* TAB: SERVICE HISTORY TRACKER */}
         {currentTab === 'history' && (
           <div>
@@ -1196,6 +1335,17 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Emergency Roadside Quick Triage Modal */}
+      <EmergencyRoadsideModal
+        isOpen={isEmergencyModalOpen}
+        onClose={() => setIsEmergencyModalOpen(false)}
+        onOpenFixCard={(cardId) => {
+          setIsEmergencyModalOpen(false);
+          setSelectedCardId(cardId);
+          setCurrentTab('detail');
+        }}
+      />
 
       {/* Small box AI button at bottom-right & motoclinicaAI Chatbot with video recommendation navigation */}
       <AiChatbot 
