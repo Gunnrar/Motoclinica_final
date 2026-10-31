@@ -51,7 +51,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    saveVerificationCode(cleanEmail, code);
+    const record = saveVerificationCode(cleanEmail, code);
 
     const transporter = getEmailTransporter();
 
@@ -99,6 +99,8 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({
           success: true,
           sentToEmail: true,
+          verificationToken: record.token,
+          devCode: code,
           message: `Verification code successfully dispatched to ${cleanEmail}. Please check your Gmail inbox (and Spam folder).`,
         });
       } catch (mailErr: unknown) {
@@ -107,6 +109,7 @@ export default async function handler(req: any, res: any) {
           success: false,
           error: `Gmail delivery error: ${errMsg}. Please check your GMAIL_APP_PASSWORD in .env.`,
           devCode: code,
+          verificationToken: record.token,
         });
       }
     } else {
@@ -114,10 +117,11 @@ export default async function handler(req: any, res: any) {
         success: true,
         sentToEmail: false,
         devCode: code,
+        verificationToken: record.token,
         message: 'Gmail SMTP credentials are not yet set in .env.',
       });
     }
-  } catch (err: unknown) {
+  } catch {
     return res.status(500).json({ error: 'Server error processing verification request' });
   }
 }

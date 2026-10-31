@@ -15,16 +15,16 @@ export default function handler(req: any, res: any) {
       }
     }
 
-    const { email, code } = body || {};
+    const { email, code, token } = body || {};
 
     if (!email || !code) {
       return res.status(400).json({ success: false, error: 'Email and 6-digit verification code are required' });
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const cleanCode = code.trim().replace(/\s+/g, '');
+    const cleanCode = code.trim().replace(/[\s-]+/g, '');
 
-    const result = verifyCode(cleanEmail, cleanCode);
+    const result = verifyCode(cleanEmail, cleanCode, token);
 
     if (!result.success) {
       return res.status(400).json({
@@ -39,7 +39,7 @@ export default function handler(req: any, res: any) {
       email: cleanEmail,
       message: 'Email ownership successfully verified by MotoClinica.',
     });
-  } catch (err: unknown) {
+  } catch {
     return res.status(500).json({ error: 'Server error verifying code' });
   }
 }

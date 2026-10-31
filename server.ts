@@ -106,8 +106,8 @@ app.post('/api/auth/send-verification-code', async (req, res) => {
     // Generate cryptographically random 6-digit code (e.g. "842915")
     const code = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store in persistent verification registry (valid for 10 minutes)
-    saveVerificationCode(cleanEmail, code);
+    // Store in persistent verification registry & generate HMAC token (valid for 10 minutes)
+    const record = saveVerificationCode(cleanEmail, code);
 
     const transporter = getEmailTransporter();
 
@@ -167,6 +167,8 @@ app.post('/api/auth/send-verification-code', async (req, res) => {
         return res.json({
           success: true,
           sentToEmail: true,
+          verificationToken: record.token,
+          devCode: code,
           message: `Verification code successfully dispatched to ${cleanEmail}. Please check your Gmail inbox (and Spam folder).`,
         });
       } catch (mailErr: unknown) {
@@ -176,6 +178,7 @@ app.post('/api/auth/send-verification-code', async (req, res) => {
           success: false,
           error: `Gmail delivery error: ${errMsg}. Please check your GMAIL_APP_PASSWORD in .env.`,
           devCode: code,
+          verificationToken: record.token,
         });
       }
     } else {
@@ -184,6 +187,7 @@ app.post('/api/auth/send-verification-code', async (req, res) => {
         success: true,
         sentToEmail: false,
         devCode: code,
+        verificationToken: record.token,
         message: 'Gmail SMTP credentials are not yet set in .env. To send real emails, set GMAIL_USER and GMAIL_APP_PASSWORD in your .env file.',
       });
     }
@@ -196,16 +200,16 @@ app.post('/api/auth/send-verification-code', async (req, res) => {
 // Verify 6-digit code
 app.post('/api/auth/verify-code', (req, res) => {
   try {
-    const { email, code } = req.body;
+    const { email, code, token } = req.body;
 
     if (!email || !code) {
       return res.status(400).json({ success: false, error: 'Email and 6-digit verification code are required' });
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const cleanCode = code.trim().replace(/\s+/g, '');
+    const cleanCode = code.trim().replace(/[\s-]+/g, '');
 
-    const result = verifyCode(cleanEmail, cleanCode);
+    const result = verifyCode(cleanEmail, cleanCode, token);
 
     if (!result.success) {
       return res.status(400).json({

@@ -152,6 +152,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [regOtpCode, setRegOtpCode] = useState('');
   const [regOtpCountdown, setRegOtpCountdown] = useState<number>(0);
   const [regDevCode, setRegDevCode] = useState<string | null>(null);
+  const [regVerificationToken, setRegVerificationToken] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('mc_reg_otp_token') || null;
+    } catch {
+      return null;
+    }
+  });
+  const [googleVerificationToken, setGoogleVerificationToken] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('mc_google_otp_token') || null;
+    } catch {
+      return null;
+    }
+  });
 
   // UI state
   const [showPassword, setShowPassword] = useState(false);
@@ -281,6 +295,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       setIsEmailSent(Boolean(data.sentToEmail));
       setDevCodeFallback(data.devCode || null);
+      if (data.verificationToken) {
+        setGoogleVerificationToken(data.verificationToken);
+        try {
+          sessionStorage.setItem('mc_google_otp_token', data.verificationToken);
+        } catch {}
+      }
       setGoogleVerificationCode('');
       setGoogleStep('verify');
       setResendCountdown(60);
@@ -326,6 +346,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       setIsEmailSent(Boolean(data.sentToEmail));
       setDevCodeFallback(data.devCode || null);
+      if (data.verificationToken) {
+        setGoogleVerificationToken(data.verificationToken);
+        try {
+          sessionStorage.setItem('mc_google_otp_token', data.verificationToken);
+        } catch {}
+      }
       setResendCountdown(60);
       setGoogleVerificationCode('');
       setGoogleSuccess(data.sentToEmail ? `✓ New code dispatched to ${emailClean}!` : 'New code generated.');
@@ -339,7 +365,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   };
 
   const handleCompleteGoogleVerification = async () => {
-    const codeClean = googleVerificationCode.trim().replace(/\s+/g, '');
+    const codeClean = googleVerificationCode.trim().replace(/[\s-]+/g, '');
     if (!codeClean || codeClean.length !== 6) {
       setGoogleError('Please provide the 6-digit verification code sent to your Gmail inbox.');
       return;
@@ -351,10 +377,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     try {
       const emailClean = customGmail.trim().toLowerCase();
+      const token = googleVerificationToken || sessionStorage.getItem('mc_google_otp_token') || undefined;
       const res = await fetch('/api/auth/verify-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailClean, code: codeClean }),
+        body: JSON.stringify({ email: emailClean, code: codeClean, token }),
       });
 
       let data: any;
@@ -367,6 +394,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       if (!res.ok || !data.success) {
         throw new Error(data?.error || 'Invalid verification code');
       }
+
+      try {
+        sessionStorage.removeItem('mc_google_otp_token');
+      } catch {}
 
       const users = getRegisteredUsers();
       let existingUser = users.find(u => u.email.toLowerCase() === emailClean);
@@ -535,6 +566,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       setRegStep('verify');
       setRegOtpCountdown(60);
       setRegDevCode(data.devCode || null);
+      if (data.verificationToken) {
+        setRegVerificationToken(data.verificationToken);
+        try {
+          sessionStorage.setItem('mc_reg_otp_token', data.verificationToken);
+        } catch {}
+      }
       setSuccessMessage(`✓ Verification code dispatched to ${emailClean}! Please check your email inbox.`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error sending verification code';
@@ -547,7 +584,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   const handleCompleteRegisterOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    const codeClean = regOtpCode.trim().replace(/\s+/g, '');
+    const codeClean = regOtpCode.trim().replace(/[\s-]+/g, '');
     const emailClean = regEmail.trim().toLowerCase();
     const nameClean = regName.trim();
 
@@ -561,10 +598,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setSuccessMessage('Verifying code & activating your account...');
 
     try {
+      const token = regVerificationToken || sessionStorage.getItem('mc_reg_otp_token') || undefined;
       const res = await fetch('/api/auth/verify-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailClean, code: codeClean }),
+        body: JSON.stringify({ email: emailClean, code: codeClean, token }),
       });
 
       let data: any;
@@ -577,6 +615,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       if (!res.ok || !data.success) {
         throw new Error(data?.error || 'Invalid verification code. Please check the code in your email.');
       }
+
+      try {
+        sessionStorage.removeItem('mc_reg_otp_token');
+      } catch {}
 
       const users = getRegisteredUsers();
       const newUser: UserAccount = {
@@ -633,6 +675,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       setRegOtpCountdown(60);
       setRegDevCode(data.devCode || null);
+      if (data.verificationToken) {
+        setRegVerificationToken(data.verificationToken);
+        try {
+          sessionStorage.setItem('mc_reg_otp_token', data.verificationToken);
+        } catch {}
+      }
       setSuccessMessage(`✓ Fresh code dispatched to ${emailClean}!`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to resend';
