@@ -169,19 +169,28 @@ export default function App() {
                   className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-default"
                   title={`Logged in as ${currentUser.name} (${currentUser.role})`}
                 >
-                  <div className="w-6 h-6 rounded-md bg-rose-600 text-white flex items-center justify-center font-bold text-[11px] shadow-2xs">
+                  <div className={`w-6 h-6 rounded-md ${currentUser.authProvider === 'google' ? 'bg-blue-600' : 'bg-rose-600'} text-white flex items-center justify-center font-bold text-[11px] shadow-2xs`}>
                     {currentUser.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="hidden lg:block text-left">
-                    <div className="font-bold text-slate-800 text-[11px] leading-tight truncate max-w-[110px]">
-                      {currentUser.name}
+                    <div className="font-bold text-slate-800 text-[11px] leading-tight truncate max-w-[120px] flex items-center gap-1">
+                      <span>{currentUser.name}</span>
+                      {currentUser.authProvider === 'google' && (
+                        <span title="Google Verified Account" className="text-blue-600 font-extrabold text-[10px]">
+                          ✓
+                        </span>
+                      )}
                     </div>
                     <div className="text-[9px] text-slate-500 flex items-center gap-1 font-semibold">
                       <span className={currentUser.role === 'admin' ? 'text-rose-600' : 'text-slate-600'}>
                         {currentUser.role.toUpperCase()}
                       </span>
                       <span>•</span>
-                      <span className="capitalize">{currentUser.skillTier}</span>
+                      {currentUser.authProvider === 'google' ? (
+                        <span className="text-blue-600 font-bold">Google Verified</span>
+                      ) : (
+                        <span className="capitalize">{currentUser.skillTier}</span>
+                      )}
                     </div>
                   </div>
                 </div>
