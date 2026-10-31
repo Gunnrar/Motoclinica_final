@@ -1,17 +1,4 @@
-declare global {
-  var __motoclinicaVerificationStore: Map<string, {
-    code: string;
-    email: string;
-    expiresAt: number;
-    attempts: number;
-    createdAt: number;
-  }> | undefined;
-}
-
-if (!global.__motoclinicaVerificationStore) {
-  global.__motoclinicaVerificationStore = new Map();
-}
-const verificationStore = global.__motoclinicaVerificationStore;
+import { verifyCode } from './_store.js';
 
 export default function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -37,41 +24,14 @@ export default function handler(req: any, res: any) {
     const cleanEmail = email.trim().toLowerCase();
     const cleanCode = code.trim().replace(/\s+/g, '');
 
-    const record = verificationStore.get(cleanEmail);
+    const result = verifyCode(cleanEmail, cleanCode);
 
-    if (!record) {
+    if (!result.success) {
       return res.status(400).json({
         success: false,
-        error: 'No active verification code found for this email. Please request a new code.',
+        error: result.error || 'Verification failed. Please request a fresh code.',
       });
     }
-
-    if (Date.now() > record.expiresAt) {
-      verificationStore.delete(cleanEmail);
-      return res.status(400).json({
-        success: false,
-        error: 'Verification code has expired. Please request a new code.',
-      });
-    }
-
-    record.attempts += 1;
-
-    if (record.attempts > 5) {
-      verificationStore.delete(cleanEmail);
-      return res.status(429).json({
-        success: false,
-        error: 'Too many incorrect attempts. Please request a new verification code.',
-      });
-    }
-
-    if (record.code !== cleanCode) {
-      return res.status(400).json({
-        success: false,
-        error: `Invalid verification code. ${5 - record.attempts} attempts remaining.`,
-      });
-    }
-
-    verificationStore.delete(cleanEmail);
 
     return res.status(200).json({
       success: true,

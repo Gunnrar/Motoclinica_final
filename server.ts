@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 import nodemailer from 'nodemailer';
+import { saveVerificationCode, verifyCode } from './api/auth/_store.js';
 
 dotenv.config();
 
@@ -20,25 +21,7 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   next(err);
 });
 
-// In-memory OTP store for email verification codes
-interface VerificationRecord {
-  code: string;
-  email: string;
-  expiresAt: number;
-  attempts: number;
-  createdAt: number;
-}
-const verificationStore = new Map<string, VerificationRecord>();
 
-// Clean up expired verification codes every 5 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, record] of verificationStore.entries()) {
-    if (now > record.expiresAt) {
-      verificationStore.delete(key);
-    }
-  }
-}, 5 * 60 * 1000);
 
 // Helper to initialize Nodemailer Gmail SMTP transporter
 function getEmailTransporter() {
@@ -123,14 +106,8 @@ app.post('/api/auth/send-verification-code', async (req, res) => {
     // Generate cryptographically random 6-digit code (e.g. "842915")
     const code = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store in active verification registry (valid for 10 minutes)
-    verificationStore.set(cleanEmail, {
-      code,
-      email: cleanEmail,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      attempts: 0,
-      createdAt: Date.now(),
-    });
+    // Store in persistent verification registry (valid for 10 minutes)
+    saveVerificationCode(cleanEmail, code);
 
     const transporter = getEmailTransporter();
 
@@ -228,42 +205,16 @@ app.post('/api/auth/verify-code', (req, res) => {
     const cleanEmail = email.trim().toLowerCase();
     const cleanCode = code.trim().replace(/\s+/g, '');
 
-    const record = verificationStore.get(cleanEmail);
+    const result = verifyCode(cleanEmail, cleanCode);
 
-    if (!record) {
+    if (!result.success) {
       return res.status(400).json({
         success: false,
-        error: 'No active verification code found for this email. Please request a new code.',
+        error: result.error || 'Verification failed. Please request a fresh code.',
       });
     }
 
-    if (Date.now() > record.expiresAt) {
-      verificationStore.delete(cleanEmail);
-      return res.status(400).json({
-        success: false,
-        error: 'This verification code has expired (10-minute validity limit). Please request a new code.',
-      });
-    }
-
-    record.attempts += 1;
-    if (record.attempts > 5) {
-      verificationStore.delete(cleanEmail);
-      return res.status(429).json({
-        success: false,
-        error: 'Too many incorrect attempts. For security, please request a new verification code.',
-      });
-    }
-
-    if (record.code !== cleanCode) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid 6-digit code. Please check your Gmail inbox and try again.',
-        remainingAttempts: 5 - record.attempts,
-      });
-    }
-
-    // Success! Verified.
-    verificationStore.delete(cleanEmail);
+    console.log(`[MotoClinica Auth] Successfully verified email: ${cleanEmail}`);
     return res.json({
       success: true,
       verified: true,

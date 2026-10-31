@@ -1,24 +1,10 @@
 import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 import path from 'path';
+import { saveVerificationCode } from './_store.js';
 
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-
-declare global {
-  var __motoclinicaVerificationStore: Map<string, {
-    code: string;
-    email: string;
-    expiresAt: number;
-    attempts: number;
-    createdAt: number;
-  }> | undefined;
-}
-
-if (!global.__motoclinicaVerificationStore) {
-  global.__motoclinicaVerificationStore = new Map();
-}
-const verificationStore = global.__motoclinicaVerificationStore;
 
 function getEmailTransporter() {
   const user = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
@@ -65,14 +51,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-
-    verificationStore.set(cleanEmail, {
-      code,
-      email: cleanEmail,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      attempts: 0,
-      createdAt: Date.now(),
-    });
+    saveVerificationCode(cleanEmail, code);
 
     const transporter = getEmailTransporter();
 
