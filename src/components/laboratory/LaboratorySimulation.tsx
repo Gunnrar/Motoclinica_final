@@ -23,17 +23,29 @@ import {
   ChevronLeft,
   Wind,
   RotateCw,
-  Eye
+  Eye,
+  Box
 } from 'lucide-react';
+import { Motorcycle3DLab } from '../Motorcycle3DLab';
+
+export type LabBenchMode = '3d-moto' | 'cvt' | 'engine' | 'electrical';
 
 export interface LaboratorySimulationProps {
   onOpenFixCard?: (cardId: number) => void;
+  initialBench?: LabBenchMode;
 }
 
-type LabBenchMode = 'cvt' | 'engine' | 'electrical';
+export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ 
+  onOpenFixCard,
+  initialBench = '3d-moto'
+}) => {
+  const [activeBench, setActiveBench] = useState<LabBenchMode>(initialBench);
 
-export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOpenFixCard }) => {
-  const [activeBench, setActiveBench] = useState<LabBenchMode>('cvt');
+  useEffect(() => {
+    if (initialBench) {
+      setActiveBench(initialBench);
+    }
+  }, [initialBench]);
 
   // ==========================================
   // 1. CVT TRANSMISSION DYNO STATE
@@ -200,22 +212,33 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 flex items-center gap-1">
               <FlaskConical className="w-3.5 h-3.5" />
-              Workshop Simulator
+              Unified Workshop Simulation Lab
             </span>
             <span className="text-xs font-medium text-slate-500">
-              Interactive Small-Engine Diagnostic Benches
+              Interactive 3D Scooter & Diagnostic Benches
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            MotoClinica Laboratory Simulation
+            MotoClinica Workshop Simulator
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Test and troubleshoot core scooter subsystems in real-time. Adjust engine RPM, change variator flyball weights, simulate common Philippine mechanic symptoms (<em>palyado sa arangkada</em>, belt slip, fouled spark, charging loss), and observe physical diagnostic readouts.
+            Explore the complete 3D Honda Click 125i scooter chassis, test CVT transmission dynamics, step through the 4-stroke combustion cycle with remote controls, and diagnose electrical systems with an interactive multimeter.
           </p>
         </div>
 
         {/* Bench Switcher Pills */}
-        <div className="flex items-center gap-1.5 bg-slate-200/80 p-1.5 rounded-xl border border-slate-300 shadow-xs shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-200/80 p-1.5 rounded-xl border border-slate-300 shadow-xs shrink-0">
+          <button
+            onClick={() => setActiveBench('3d-moto')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeBench === '3d-moto' 
+                ? 'bg-rose-600 text-white shadow-sm' 
+                : 'text-slate-700 hover:text-slate-900 hover:bg-slate-300/60'
+            }`}
+          >
+            <Box className="w-3.5 h-3.5" />
+            <span>3D Scooter Model</span>
+          </button>
           <button
             onClick={() => setActiveBench('cvt')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
@@ -251,6 +274,44 @@ export const LaboratorySimulation: React.FC<LaboratorySimulationProps> = ({ onOp
           </button>
         </div>
       </div>
+
+      {/* ============================================================== */}
+      {/* BENCH 0: 3D MOTORCYCLE SHOWROOM & COMPONENT INSPECTION LAB    */}
+      {/* ============================================================== */}
+      {activeBench === '3d-moto' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 flex items-center gap-1">
+                  <Box className="w-3.5 h-3.5" />
+                  Showroom Model
+                </span>
+                <span className="text-xs font-medium text-slate-500">
+                  Interactive Honda Click 125i Teardown
+                </span>
+              </div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Interactive 3D Scooter Chassis & Part Inspection
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
+                Orbit, rotate, and click components (CVT housing, brake caliper, spark plug location, exhaust header) to inspect specs or open direct repair guides.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+              <button
+                onClick={() => setActiveBench('cvt')}
+                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+              >
+                <Disc className="w-3.5 h-3.5" />
+                <span>Open CVT Dyno &rarr;</span>
+              </button>
+            </div>
+          </div>
+
+          <Motorcycle3DLab onOpenFixCard={onOpenFixCard} />
+        </div>
+      )}
 
       {/* ============================================================== */}
       {/* BENCH 1: CVT TRANSMISSION & DYNO TEST BENCH                     */}

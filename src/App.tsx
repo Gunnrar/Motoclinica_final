@@ -19,8 +19,7 @@ import {
   LogOut,
   User as UserIcon
 } from 'lucide-react';
-import { Motorcycle3DLab } from './components/Motorcycle3DLab';
-import { LaboratorySimulation } from './components/laboratory/LaboratorySimulation';
+import { LaboratorySimulation, LabBenchMode } from './components/laboratory/LaboratorySimulation';
 import { AiChatbot } from './components/AiChatbot';
 import { ServiceHistoryTracker } from './components/ServiceHistoryTracker';
 import { AuthPage, UserAccount } from './components/auth/AuthPage';
@@ -28,6 +27,7 @@ import { FIX_CARDS_LIBRARY, FixCardData } from './data/fixCards';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'login' | 'register'>('sim');
+  const [simBench, setSimBench] = useState<LabBenchMode>('3d-moto');
   const [selectedCardId, setSelectedCardId] = useState<number>(1);
   const [mediaFormat, setMediaFormat] = useState<'photo' | 'video'>('photo');
 
@@ -141,18 +141,9 @@ export default function App() {
                 Service Tracker
               </button>
               <button
-                onClick={() => setCurrentTab('lab')}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  currentTab === 'lab' ? 'text-rose-900 bg-rose-100/70 border border-rose-200' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Box className="w-3.5 h-3.5 text-rose-600" />
-                3D Motorcycle
-              </button>
-              <button
                 onClick={() => setCurrentTab('sim')}
                 className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  currentTab === 'sim' ? 'text-rose-900 bg-rose-100/70 border border-rose-200' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                  currentTab === 'sim' || currentTab === 'lab' ? 'text-rose-900 bg-rose-100/70 border border-rose-200' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 <FlaskConical className="w-3.5 h-3.5 text-rose-600" />
@@ -163,27 +154,12 @@ export default function App() {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <button 
-              onClick={() => setCurrentTab('sim')}
-              className="hidden sm:flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-xs"
-              title="Open Workshop Diagnostic Simulator"
-            >
-              <FlaskConical className="w-3.5 h-3.5 text-rose-600" />
-              <span>Simulator</span>
-            </button>
-            <button 
               onClick={() => setCurrentTab('history')}
               className="hidden sm:flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-xs"
               title="Open Local Service History Tracker"
             >
               <ClipboardList className="w-3.5 h-3.5 text-amber-600" />
               <span>Service Tracker</span>
-            </button>
-            <button 
-              onClick={() => setCurrentTab('lab')}
-              className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-3.5 sm:px-4 py-2 rounded-md transition-colors shadow-sm flex items-center gap-1.5"
-            >
-              <Box className="w-4 h-4" />
-              <span className="hidden sm:inline">Motorcycle</span> 3D
             </button>
 
             {/* Auth Actions in Header */}
@@ -265,17 +241,10 @@ export default function App() {
           </button>
           <button
             onClick={() => setCurrentTab('sim')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'sim' ? 'bg-rose-600 text-white' : 'text-rose-700 bg-rose-50'}`}
+            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'sim' || currentTab === 'lab' ? 'bg-rose-600 text-white' : 'text-rose-700 bg-rose-50'}`}
           >
             <FlaskConical className="w-3 h-3" />
-            Simulator
-          </button>
-          <button
-            onClick={() => setCurrentTab('lab')}
-            className={`px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1 ${currentTab === 'lab' ? 'bg-rose-600 text-white' : 'text-rose-700 bg-rose-50'}`}
-          >
-            <Box className="w-3 h-3" />
-            3D Moto
+            Simulator & Lab
           </button>
           <button
             onClick={() => setCurrentTab('triage')}
@@ -344,11 +313,11 @@ export default function App() {
                     Service History Tracker
                   </button>
                   <button
-                    onClick={() => setCurrentTab('lab')}
+                    onClick={() => { setSimBench('3d-moto'); setCurrentTab('sim'); }}
                     className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors flex items-center gap-1.5 shadow-sm"
                   >
-                    <Box className="w-4 h-4" />
-                    3D Scooter Lab
+                    <FlaskConical className="w-4 h-4 text-white" />
+                    Workshop Simulator & 3D Lab
                   </button>
                   <button
                     onClick={() => setCurrentTab('triage')}
@@ -398,16 +367,19 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm cursor-pointer hover:border-amber-400 transition-colors" onClick={() => setCurrentTab('lab')}>
+                <div 
+                  className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm cursor-pointer hover:border-amber-400 transition-colors" 
+                  onClick={() => { setSimBench('3d-moto'); setCurrentTab('sim'); }}
+                >
                   <div className="w-10 h-10 rounded-md bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 font-bold mb-4">
                     4
                   </div>
                   <h3 className="text-base font-bold text-slate-900 mb-2 flex items-center justify-between">
-                    3D Motorcycle Lab
+                    Workshop Simulator & 3D Lab
                     <Box className="w-4 h-4 text-amber-600" />
                   </h3>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Interactive 3D motorcycle chassis, CVT pulley assembly, and caliper exploded views with live mechanical stress simulations and torque specs.
+                    Interactive 3D motorcycle chassis, CVT pulley assembly, 4-stroke combustion cycle with remote controls, and multimeter electrical tester.
                   </p>
                 </div>
               </div>
@@ -1171,62 +1143,10 @@ export default function App() {
           </div>
         )}
 
-        {/* 3D Motorcycle Showroom View */}
-        {currentTab === 'lab' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                    Showroom Visualizer
-                  </span>
-                  <span className="text-xs font-medium text-slate-500">
-                    Interactive Three.js 3D Model
-                  </span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                  Honda Click 125i Showroom Exterior
-                </h1>
-                <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-                  Inspect the complete Honda Click 125i automatic commuter scooter in realistic side profile and 360° showroom view. Featuring finished matte red continuous panels with dark gray trim, step-through flat floorboard, round LED headlight, front telescopic fork with disc brake, rear single shock absorber, single seat with rear hump, and right-side exhaust muffler.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => setCurrentTab('sim')}
-                  className="bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-xs flex items-center gap-1.5"
-                >
-                  <FlaskConical className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Workshop Simulator &rarr;</span>
-                </button>
-                <button
-                  onClick={() => setCurrentTab('browse')}
-                  className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-sm"
-                >
-                  &larr; Fix Cards
-                </button>
-                <button
-                  onClick={() => setCurrentTab('triage')}
-                  className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-2 rounded-md transition-colors shadow-sm"
-                >
-                  Diagnose
-                </button>
-              </div>
-            </div>
-
-            <Motorcycle3DLab
-              onOpenFixCard={(cardId) => {
-                setSelectedCardId(cardId);
-                setCurrentTab('detail');
-              }}
-            />
-          </div>
-        )}
-
-        {/* TAB: WORKSHOP LABORATORY SIMULATION */}
-        {currentTab === 'sim' && (
+        {/* TAB: UNIFIED WORKSHOP SIMULATION & 3D LABORATORY */}
+        {(currentTab === 'sim' || currentTab === 'lab') && (
           <LaboratorySimulation
+            initialBench={simBench}
             onOpenFixCard={(cardId) => {
               setSelectedCardId(cardId);
               setCurrentTab('detail');
