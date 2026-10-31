@@ -26,7 +26,10 @@ import {
   Activity,
   PanelLeftClose,
   PanelLeftOpen,
-  Lock
+  Lock,
+  ShieldCheck,
+  Edit3,
+  Plus
 } from 'lucide-react';
 import { LaboratorySimulation, LabBenchMode } from './components/laboratory/LaboratorySimulation';
 import { AiChatbot } from './components/AiChatbot';
@@ -35,10 +38,20 @@ import { AuthPage, UserAccount } from './components/auth/AuthPage';
 import { WorkshopAuthGuard } from './components/auth/WorkshopAuthGuard';
 import { FIX_CARDS_LIBRARY, FixCardData } from './data/fixCards';
 import { EmergencyRoadsideModal } from './components/emergency/EmergencyRoadsideModal';
-import { CostEstimator } from './components/tools/CostEstimator';
+import { CostEstimator, ServiceItem } from './components/tools/CostEstimator';
+import { AdminDashboard } from './components/admin/AdminDashboard';
+import { TriageRule } from './data/triageRules';
+import { 
+  getStoredFixCards, 
+  saveStoredFixCards, 
+  getStoredTriageRules, 
+  saveStoredTriageRules, 
+  getStoredCostCatalog, 
+  saveStoredCostCatalog 
+} from './data/adminStore';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'estimator' | 'login' | 'register'>('home');
+  const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'estimator' | 'login' | 'register' | 'admin'>('home');
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState<boolean>(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
@@ -126,9 +139,40 @@ export default function App() {
     }
   }, [bookmarkedIds, bookmarkStorageKey]);
 
-  const activeCard = FIX_CARDS_LIBRARY.find(c => c.id === selectedCardId) || FIX_CARDS_LIBRARY[0];
+  // Admin Dynamic Module Stores (persistent across app)
+  const [fixCards, setFixCards] = useState<FixCardData[]>(() => getStoredFixCards());
+  const [triageRules, setTriageRules] = useState<TriageRule[]>(() => getStoredTriageRules());
+  const [costCatalog, setCostCatalog] = useState<ServiceItem[]>(() => getStoredCostCatalog());
 
-  const filteredCards = FIX_CARDS_LIBRARY.filter(card => {
+  const handleUpdateCards = (newCards: FixCardData[]) => {
+    setFixCards(newCards);
+    saveStoredFixCards(newCards);
+  };
+
+  const handleUpdateTriageRules = (newRules: TriageRule[]) => {
+    setTriageRules(newRules);
+    saveStoredTriageRules(newRules);
+  };
+
+  const handleUpdateCostCatalog = (newCatalog: ServiceItem[]) => {
+    setCostCatalog(newCatalog);
+    saveStoredCostCatalog(newCatalog);
+  };
+
+  const handleToggleAdminRole = () => {
+    if (!currentUser) return;
+    const newRole = currentUser.role === 'admin' ? 'user' : 'admin';
+    const updatedUser: UserAccount = {
+      ...currentUser,
+      role: newRole,
+    };
+    setCurrentUser(updatedUser);
+    localStorage.setItem('motoclinica_current_user', JSON.stringify(updatedUser));
+  };
+
+  const activeCard = fixCards.find(c => c.id === selectedCardId) || fixCards[0] || FIX_CARDS_LIBRARY[0];
+
+  const filteredCards = fixCards.filter(card => {
     const matchesSystem = systemFilter === 'all' || card.system_tag === systemFilter;
     const matchesSkill = skillFilter === 'all' || card.skill_level === skillFilter;
     const matchesSearch = searchQuery === '' || 
@@ -176,7 +220,7 @@ export default function App() {
           id: 'browse',
           label: 'Fix Card Library',
           icon: <BookOpen className="w-4 h-4 shrink-0" />,
-          badge: '15 Cards',
+          badge: `${fixCards.length} Cards`,
           badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
           isActive: currentTab === 'browse' || currentTab === 'detail',
           onClick: () => { setCurrentTab('browse'); setIsMobileMenuOpen(false); },
@@ -239,6 +283,20 @@ export default function App() {
         },
       ],
     },
+    ...(currentUser?.role === 'admin' ? [{
+      title: 'Workshop Administration',
+      items: [
+        {
+          id: 'admin',
+          label: 'Admin Studio',
+          icon: <ShieldCheck className="w-4 h-4 shrink-0 text-amber-500" />,
+          badge: 'MOD',
+          badgeStyle: 'bg-amber-100 text-amber-900 border-amber-300 font-bold',
+          isActive: currentTab === 'admin',
+          onClick: () => { setCurrentTab('admin'); setIsMobileMenuOpen(false); },
+        },
+      ],
+    }] : []),
   ];
 
   return (
@@ -325,6 +383,30 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {currentUser.role === 'admin' && (
+                  <button
+                    onClick={() => { setCurrentTab('admin'); setIsMobileMenuOpen(false); }}
+                    className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer shadow-xs ${
+                      currentTab === 'admin'
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 font-extrabold shadow-amber-500/20'
+                        : 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-amber-400/30'
+                    }`}
+                    title="Open Workshop Admin Management Studio"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="hidden sm:inline">Admin Studio</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={handleToggleAdminRole}
+                  className="px-2 py-1 text-[10px] font-bold rounded-lg border transition-colors cursor-pointer text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border-slate-200"
+                  title={`Current session: ${currentUser.role}. Click to switch role for rapid testing.`}
+                >
+                  {currentUser.role === 'admin' ? '👑 Admin' : '👤 Rider'}
+                </button>
+
                 <button
                   onClick={handleLogout}
                   className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
@@ -864,16 +946,29 @@ export default function App() {
                 <p className="text-sm text-slate-600">Browse and filter verified automatic scooter repair manifests.</p>
               </div>
 
-              {/* Search Bar */}
-              <div className="w-full md:w-72 relative">
-                <input
-                  type="text"
-                  placeholder="Search symptom, tool, or system..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:border-amber-600 focus:outline-none"
-                />
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <div className="flex items-center gap-3 w-full md:w-auto">
+                {currentUser?.role === 'admin' && (
+                  <button
+                    onClick={() => setCurrentTab('admin')}
+                    className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+                    title="Open Admin Studio to add or edit Fix Cards"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add New Fix Card</span>
+                  </button>
+                )}
+
+                {/* Search Bar */}
+                <div className="w-full md:w-72 relative">
+                  <input
+                    type="text"
+                    placeholder="Search symptom, tool, or system..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:border-amber-600 focus:outline-none"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                </div>
               </div>
             </div>
 
@@ -1000,6 +1095,20 @@ export default function App() {
                         >
                           Open Guide <ChevronRight className="w-4 h-4" />
                         </button>
+
+                        {currentUser?.role === 'admin' && (
+                          <button
+                            onClick={() => {
+                              setSelectedCardId(card.id);
+                              setCurrentTab('admin');
+                            }}
+                            className="text-xs font-bold px-2 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Admin: Edit this Fix Card in Admin Studio"
+                          >
+                            <Edit3 className="w-3 h-3 text-amber-600" />
+                            <span>Edit</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1058,17 +1167,29 @@ export default function App() {
                   </span>
                 </div>
 
-                <button
-                  onClick={() => toggleBookmark(activeCard.id)}
-                  className={`text-sm font-semibold px-3 py-1.5 rounded-md border flex items-center gap-1.5 transition-colors ${
-                    bookmarkedIds.includes(activeCard.id)
-                      ? 'bg-amber-50 border-amber-300 text-amber-800'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <Bookmark className="w-4 h-4" fill={bookmarkedIds.includes(activeCard.id) ? 'currentColor' : 'none'} />
-                  {bookmarkedIds.includes(activeCard.id) ? 'Bookmarked' : 'Bookmark Guide'}
-                </button>
+                <div className="flex items-center gap-2">
+                  {currentUser?.role === 'admin' && (
+                    <button
+                      onClick={() => setCurrentTab('admin')}
+                      className="text-xs font-bold px-3 py-1.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      title="Edit this card in Admin Studio"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Admin: Edit Card</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => toggleBookmark(activeCard.id)}
+                    className={`text-sm font-semibold px-3 py-1.5 rounded-md border flex items-center gap-1.5 transition-colors ${
+                      bookmarkedIds.includes(activeCard.id)
+                        ? 'bg-amber-50 border-amber-300 text-amber-800'
+                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Bookmark className="w-4 h-4" fill={bookmarkedIds.includes(activeCard.id) ? 'currentColor' : 'none'} />
+                    {bookmarkedIds.includes(activeCard.id) ? 'Bookmarked' : 'Bookmark Guide'}
+                  </button>
+                </div>
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 tracking-tight">
@@ -1358,159 +1479,65 @@ export default function App() {
                   </div>
 
                   <div className="space-y-3 mb-6">
-                    {selectedSystem === 'CVT' && (
-                      <>
+                    {/* Admin pathway add button */}
+                    {currentUser?.role === 'admin' && (
+                      <div className="flex items-center justify-between p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-4 text-xs">
+                        <span className="font-bold text-amber-900 flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-amber-600" />
+                          <span>Admin Diagnostic Studio: Configure symptom pathways for {selectedSystem.toUpperCase()}</span>
+                        </span>
                         <button
-                          onClick={() => setSelectedSymptom('shudder')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'shudder' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
+                          onClick={() => setCurrentTab('admin')}
+                          className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                         >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Shuddering / Vibrating during take-off (Palyado / Nanginginig)
-                          </strong>
-                          <span className="text-xs text-slate-600">Scooter shakes violently when opening throttle from stop due to clutch dust or flat rollers</span>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Pathway</span>
                         </button>
-                        <button
-                          onClick={() => setSelectedSymptom('belt')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'belt' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Loss of top-end speed or whining noise from transmission
-                          </strong>
-                          <span className="text-xs text-slate-600">Drive belt width wear, cracking teeth, or variator guide wear</span>
-                        </button>
-                      </>
+                      </div>
                     )}
 
-                    {selectedSystem === 'engine' && (
-                      <>
+                    {triageRules.filter(r => r.system === selectedSystem).map((rule) => {
+                      const isSelected = selectedSymptom === rule.symptomKey;
+                      return (
                         <button
-                          onClick={() => setSelectedSymptom('oil_change')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'oil_change' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
+                          key={rule.id}
+                          onClick={() => setSelectedSymptom(rule.symptomKey)}
+                          className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-amber-600 bg-amber-50 shadow-xs'
+                              : 'border-slate-200 hover:bg-slate-50'
                           }`}
                         >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Scheduled 4-stroke engine oil replacement (1,500km–2,000km)
-                          </strong>
-                          <span className="text-xs text-slate-600">Crankcase oil drain, strainer inspection, and fresh JASO MB lubricant replenishment</span>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <strong className="block text-sm text-slate-900 font-bold mb-1">
+                                {rule.symptomTitle}
+                              </strong>
+                              <span className="text-xs text-slate-600 leading-relaxed">
+                                {rule.symptomDesc}
+                              </span>
+                            </div>
+                            {currentUser?.role === 'admin' && (
+                              <span 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCurrentTab('admin');
+                                }}
+                                className="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded text-[10px] font-bold shrink-0 cursor-pointer"
+                                title="Edit in Admin Studio"
+                              >
+                                Edit Rule
+                              </span>
+                            )}
+                          </div>
                         </button>
-                        <button
-                          onClick={() => setSelectedSymptom('oil_level')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'oil_level' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Checking dipstick oil volume and clarity before daily commute
-                          </strong>
-                          <span className="text-xs text-slate-600">Verify crosshatch level and inspect oil dark soot contamination</span>
-                        </button>
-                        <button
-                          onClick={() => setSelectedSymptom('air_filter')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'air_filter' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Sluggish throttle response or heavy fuel consumption
-                          </strong>
-                          <span className="text-xs text-slate-600">Clogged viscous paper air filter cartridge restricting airflow</span>
-                        </button>
-                        <button
-                          onClick={() => setSelectedSymptom('leaks')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'leaks' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Puddle drops or oily residue beneath the engine crankcase
-                          </strong>
-                          <span className="text-xs text-slate-600">Checking for engine oil, gear oil, coolant weep hole, or fuel line seepage</span>
-                        </button>
-                      </>
-                    )}
+                      );
+                    })}
 
-                    {selectedSystem === 'electrical' && (
-                      <>
-                        <button
-                          onClick={() => setSelectedSymptom('spark')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'spark' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Hard starting, cold-start hesitation, or ignition misfires
-                          </strong>
-                          <span className="text-xs text-slate-600">Fouled electrode tip or out-of-spec spark plug gap (0.8–0.9mm)</span>
-                        </button>
-                        <button
-                          onClick={() => setSelectedSymptom('battery')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'battery' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Starter motor clicking or instrument cluster resetting
-                          </strong>
-                          <span className="text-xs text-slate-600">Corroded battery terminal posts, loose clamp screws, or white sulfate scale</span>
-                        </button>
-                        <button
-                          onClick={() => setSelectedSymptom('fuse')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'fuse' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Complete loss of electrical power, dead horn, or dead lights
-                          </strong>
-                          <span className="text-xs text-slate-600">Blown automotive mini-blade fuse in main or sub-fuse box</span>
-                        </button>
-                      </>
-                    )}
-
-                    {selectedSystem === 'brakes' && (
-                      <>
-                        <button
-                          onClick={() => setSelectedSymptom('brake_noise')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'brake_noise' || selectedSymptom === 'brake' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Squealing / Grinding sound or excessive lever travel
-                          </strong>
-                          <span className="text-xs text-slate-600">Testing front hydraulic and rear drum lever free play and brake pad wear</span>
-                        </button>
-                        <button
-                          onClick={() => setSelectedSymptom('brake_fluid')}
-                          className={`w-full text-left p-4 rounded-md border transition-colors ${
-                            selectedSymptom === 'brake_fluid' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <strong className="block text-sm text-slate-900 font-bold">
-                            Spongy front brake lever or dark fluid in sight glass
-                          </strong>
-                          <span className="text-xs text-slate-600">Inspecting master cylinder sight glass level and DOT 4 clarity</span>
-                        </button>
-                      </>
-                    )}
-
-                    {selectedSystem === 'chassis' && (
-                      <button
-                        onClick={() => setSelectedSymptom('tire')}
-                        className={`w-full text-left p-4 rounded-md border transition-colors ${
-                          selectedSymptom === 'tire' ? 'border-amber-600 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <strong className="block text-sm text-slate-900 font-bold">
-                          Wandering steering, heavy cornering feel, or poor fuel economy
-                        </strong>
-                        <span className="text-xs text-slate-600">Under-inflated pneumatic tires, low PSI, or center tread wear</span>
-                      </button>
+                    {triageRules.filter(r => r.system === selectedSystem).length === 0 && (
+                      <div className="text-center p-8 text-xs text-slate-500 bg-slate-50 rounded-xl">
+                        No symptoms configured for this subsystem.
+                      </div>
                     )}
                   </div>
 
@@ -1521,26 +1548,12 @@ export default function App() {
                     </span>
 
                     {(() => {
-                      // Determine recommended Fix Card based on system and symptom
-                      let recId = 10; // default clean CVT
-                      if (selectedSystem === 'CVT') {
-                        recId = selectedSymptom === 'belt' ? 11 : 10;
-                      } else if (selectedSystem === 'engine') {
-                        if (selectedSymptom === 'oil_level') recId = 2;
-                        else if (selectedSymptom === 'air_filter') recId = 4;
-                        else if (selectedSymptom === 'leaks') recId = 15;
-                        else recId = 3;
-                      } else if (selectedSystem === 'electrical') {
-                        if (selectedSymptom === 'battery') recId = 8;
-                        else if (selectedSymptom === 'fuse') recId = 9;
-                        else recId = 5;
-                      } else if (selectedSystem === 'brakes') {
-                        recId = selectedSymptom === 'brake_fluid' ? 7 : 6;
-                      } else if (selectedSystem === 'chassis') {
-                        recId = 1;
-                      }
-
-                      const recCard = FIX_CARDS_LIBRARY.find(c => c.id === recId) || FIX_CARDS_LIBRARY[0];
+                      // Determine recommended Fix Card dynamically from triage rules
+                      const activeRule = triageRules.find(r => r.system === selectedSystem && r.symptomKey === selectedSymptom) 
+                        || triageRules.find(r => r.system === selectedSystem) 
+                        || triageRules[0];
+                      
+                      const recCard = fixCards.find(c => c.id === activeRule?.recommendedCardId) || fixCards[0] || FIX_CARDS_LIBRARY[0];
 
                       return (
                         <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
@@ -1616,6 +1629,10 @@ export default function App() {
             />
           ) : (
             <CostEstimator 
+              currentUser={currentUser}
+              catalog={costCatalog}
+              onUpdateCatalog={handleUpdateCostCatalog}
+              onOpenAdminStudio={() => setCurrentTab('admin')}
               onOpenFixCard={(cardId) => {
                 setSelectedCardId(cardId);
                 setCurrentTab('detail');
@@ -1652,6 +1669,51 @@ export default function App() {
             onLoginSuccess={handleLoginSuccess}
             onCancel={() => setCurrentTab('home')}
           />
+        )}
+
+        {/* TAB: ADMIN WORKSHOP MANAGEMENT STUDIO */}
+        {currentTab === 'admin' && (
+          !currentUser || currentUser.role !== 'admin' ? (
+            <div className="max-w-md mx-auto text-center py-16 px-4 bg-white rounded-3xl border border-slate-200 shadow-md">
+              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-4">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-extrabold text-slate-900 mb-2">Administrator Access Required</h2>
+              <p className="text-xs text-slate-600 mb-6">
+                You must be logged in as an authorized workshop administrator to manage Fix Cards, configure diagnostic symptom rules, and adjust fair-price catalogs.
+              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={() => setCurrentTab('login')}
+                  className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
+                >
+                  Log In to Admin Account
+                </button>
+                {currentUser && (
+                  <button
+                    onClick={handleToggleAdminRole}
+                    className="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                  >
+                    Quick Switch Current Session to Admin 👑
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <AdminDashboard
+              cards={fixCards}
+              onUpdateCards={handleUpdateCards}
+              triageRules={triageRules}
+              onUpdateTriageRules={handleUpdateTriageRules}
+              costCatalog={costCatalog}
+              onUpdateCostCatalog={handleUpdateCostCatalog}
+              onPreviewCard={(cardId) => {
+                setSelectedCardId(cardId);
+                setCurrentTab('detail');
+              }}
+              onNavigateTab={(tab) => setCurrentTab(tab as any)}
+            />
+          )
         )}
       </main>
 

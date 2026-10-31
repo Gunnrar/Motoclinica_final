@@ -12,9 +12,12 @@ import {
   Droplets, 
   Disc, 
   Zap, 
-  ExternalLink,
-  ChevronRight,
-  Info
+  ExternalLink, 
+  ChevronRight, 
+  Info,
+  Edit3,
+  Plus,
+  X
 } from 'lucide-react';
 
 export interface ServiceItem {
@@ -30,7 +33,7 @@ export interface ServiceItem {
   diyDifficulty: 'Easy (DIY)' | 'Intermediate' | 'Shop Advised';
 }
 
-const SCOOTER_COST_CATALOG: ServiceItem[] = [
+export const DEFAULT_COST_CATALOG: ServiceItem[] = [
   // 1. FLUIDS & FILTERS
   {
     id: 'engine_oil_synth',
@@ -280,9 +283,62 @@ const SCOOTER_MODELS = [
 
 export interface CostEstimatorProps {
   onOpenFixCard?: (cardId: number) => void;
+  currentUser?: { role?: string; name?: string } | null;
+  catalog?: ServiceItem[];
+  onUpdateCatalog?: (catalog: ServiceItem[]) => void;
+  onOpenAdminStudio?: () => void;
 }
 
-export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) => {
+export const CostEstimator: React.FC<CostEstimatorProps> = ({ 
+  onOpenFixCard,
+  currentUser,
+  catalog,
+  onUpdateCatalog,
+  onOpenAdminStudio
+}) => {
+  const activeCatalog = catalog && catalog.length > 0 ? catalog : DEFAULT_COST_CATALOG;
+  const isAdmin = currentUser?.role === 'admin';
+
+  // Admin Quick Edit Modal state
+  const [editingItem, setEditingItem] = useState<ServiceItem | null>(null);
+  const [formPartsMin, setFormPartsMin] = useState<number>(0);
+  const [formPartsMax, setFormPartsMax] = useState<number>(0);
+  const [formLaborMin, setFormLaborMin] = useState<number>(0);
+  const [formLaborMax, setFormLaborMax] = useState<number>(0);
+  const [formTagaAlert, setFormTagaAlert] = useState<string>('');
+
+  const handleOpenEditItem = (e: React.MouseEvent, item: ServiceItem) => {
+    e.stopPropagation();
+    setEditingItem(item);
+    setFormPartsMin(item.partsMin);
+    setFormPartsMax(item.partsMax);
+    setFormLaborMin(item.laborMin);
+    setFormLaborMax(item.laborMax);
+    setFormTagaAlert(item.tagaAlert || '');
+  };
+
+  const handleSavePriceEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem || !onUpdateCatalog) return;
+
+    const updated = activeCatalog.map(i => {
+      if (i.id === editingItem.id) {
+        return {
+          ...i,
+          partsMin: Number(formPartsMin),
+          partsMax: Number(formPartsMax),
+          laborMin: Number(formLaborMin),
+          laborMax: Number(formLaborMax),
+          tagaAlert: formTagaAlert.trim(),
+        };
+      }
+      return i;
+    });
+
+    onUpdateCatalog(updated);
+    setEditingItem(null);
+  };
+
   const [selectedModel, setSelectedModel] = useState<string>(SCOOTER_MODELS[0]);
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'fluids' | 'cvt' | 'brakes' | 'engine'>('all');
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([
@@ -298,7 +354,7 @@ export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) =
     );
   };
 
-  const selectedItems = SCOOTER_COST_CATALOG.filter(item => selectedItemIds.includes(item.id));
+  const selectedItems = activeCatalog.filter(item => selectedItemIds.includes(item.id));
 
   // Compute Totals
   const totalPartsMin = selectedItems.reduce((acc, curr) => acc + curr.partsMin, 0);
@@ -335,8 +391,8 @@ export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) =
   };
 
   const filteredItems = selectedCategory === 'all' 
-    ? SCOOTER_COST_CATALOG 
-    : SCOOTER_COST_CATALOG.filter(item => item.category === selectedCategory);
+    ? activeCatalog 
+    : activeCatalog.filter(item => item.category === selectedCategory);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -382,6 +438,30 @@ export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) =
         </div>
       </div>
 
+      {/* Administrator Price Tuning Banner */}
+      {isAdmin && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span className="font-bold text-amber-900">
+              👑 Administrator Price Controls Active:
+            </span>
+            <span className="text-amber-800">
+              You can edit parts &amp; labor benchmarks or customize overcharge alerts in real-time.
+            </span>
+          </div>
+          {onOpenAdminStudio && (
+            <button
+              onClick={onOpenAdminStudio}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shrink-0 transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Open Admin Pricing Studio</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Main Grid: Item Selector vs Real-Time Quote Calculator */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
@@ -397,7 +477,7 @@ export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) =
                   selectedCategory === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                All Services ({SCOOTER_COST_CATALOG.length})
+                All Services ({activeCatalog.length})
               </button>
               <button
                 onClick={() => setSelectedCategory('fluids')}
@@ -511,6 +591,18 @@ export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) =
                       <div className="text-[11px] font-mono text-slate-500 mt-0.5">
                         Labor: ₱{item.laborMin} - ₱{item.laborMax}
                       </div>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleOpenEditItem(e, item)}
+                          className="mt-1.5 px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          title="Admin: Edit price ranges for this item"
+                        >
+                          <Edit3 className="w-3 h-3 text-amber-600" />
+                          <span>Edit Price</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -634,10 +726,106 @@ export const CostEstimator: React.FC<CostEstimatorProps> = ({ onOpenFixCard }) =
               </li>
             </ul>
           </div>
-
         </div>
-
       </div>
+
+      {/* Admin Quick Price Edit Modal */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 p-6 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-amber-600" />
+                <span>Admin: Quick Edit Price Benchmark</span>
+              </h3>
+              <button 
+                type="button"
+                onClick={() => setEditingItem(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePriceEdit} className="space-y-3.5">
+              <div>
+                <span className="font-bold text-slate-900 block text-xs">{editingItem.name}</span>
+                <span className="text-[11px] text-slate-500 line-clamp-2">{editingItem.description}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Parts Min (₱)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formPartsMin}
+                    onChange={(e) => setFormPartsMin(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Parts Max (₱)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formPartsMax}
+                    onChange={(e) => setFormPartsMax(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Labor Min (₱)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formLaborMin}
+                    onChange={(e) => setFormLaborMin(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Labor Max (₱)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formLaborMax}
+                    onChange={(e) => setFormLaborMax(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-amber-800 block mb-1">Red-Flag "Taga Alert" Note</label>
+                <textarea
+                  rows={2}
+                  value={formTagaAlert}
+                  onChange={(e) => setFormTagaAlert(e.target.value)}
+                  className="w-full px-2.5 py-1.5 border border-amber-300 bg-amber-50/50 rounded-lg text-amber-950 font-medium"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Update Prices</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
