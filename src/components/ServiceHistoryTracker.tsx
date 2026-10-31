@@ -189,29 +189,75 @@ const CATEGORY_META: Record<ServiceCategory, { label: string; icon: React.Compon
 
 interface ServiceHistoryTrackerProps {
   onOpenFixCard?: (cardId: number) => void;
+  currentUser?: {
+    id: number;
+    name: string;
+    email: string;
+    role?: string;
+    skillTier?: string;
+    scooterModel?: string;
+  } | null;
 }
 
-export const ServiceHistoryTracker: React.FC<ServiceHistoryTrackerProps> = ({ onOpenFixCard }) => {
-  // 1. Local Storage State
+export const ServiceHistoryTracker: React.FC<ServiceHistoryTrackerProps> = ({ onOpenFixCard, currentUser }) => {
+  // Compute user-isolated storage keys so each rider has their own separate private records
+  const userKey = currentUser ? `user_${currentUser.id}_` : 'guest_';
+  const profileStorageKey = `motoclinica_${userKey}scooter_profile`;
+  const recordsStorageKey = `motoclinica_${userKey}service_history`;
+
+  const getUserDefaultProfile = (): ScooterProfile => ({
+    scooterModel: currentUser?.scooterModel || 'Honda Click 125i',
+    nickname: currentUser?.name ? `${currentUser.name.split(' ')[0]}'s Ride` : 'Daily Commuter',
+    plateNumber: 'ABC 1234',
+    currentOdometerKm: 14250,
+    lastUpdatedDate: new Date().toISOString().split('T')[0],
+    oilIntervalKm: 2000,
+    cvtIntervalKm: 6000,
+    gearOilIntervalKm: 6000,
+    beltIntervalKm: 20000,
+  });
+
+  // 1. User-isolated Local Storage State
   const [profile, setProfile] = useState<ScooterProfile>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_PROFILE_KEY);
+      const saved = localStorage.getItem(profileStorageKey);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error('Failed reading scooter profile from localStorage', e);
     }
-    return DEFAULT_PROFILE;
+    return getUserDefaultProfile();
   });
 
   const [records, setRecords] = useState<ServiceRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_RECORDS_KEY);
+      const saved = localStorage.getItem(recordsStorageKey);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error('Failed reading service records from localStorage', e);
     }
     return DEFAULT_RECORDS;
   });
+
+  // Reload isolated data when currentUser changes
+  useEffect(() => {
+    try {
+      const savedProfile = localStorage.getItem(profileStorageKey);
+      if (savedProfile) {
+        setProfile(JSON.parse(savedProfile));
+      } else {
+        setProfile(getUserDefaultProfile());
+      }
+
+      const savedRecords = localStorage.getItem(recordsStorageKey);
+      if (savedRecords) {
+        setRecords(JSON.parse(savedRecords));
+      } else {
+        setRecords(DEFAULT_RECORDS);
+      }
+    } catch (e) {
+      console.error('Failed reloading user-isolated records', e);
+    }
+  }, [profileStorageKey, recordsStorageKey]);
 
   // 2. Modals & Form State
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
@@ -242,22 +288,22 @@ export const ServiceHistoryTracker: React.FC<ServiceHistoryTrackerProps> = ({ on
   // Odometer Quick Update field
   const [tempOdo, setTempOdo] = useState<number>(profile.currentOdometerKm);
 
-  // Synchronize to localStorage
+  // Synchronize to user-isolated localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
+      localStorage.setItem(profileStorageKey, JSON.stringify(profile));
     } catch (e) {
       console.error('Failed saving profile to localStorage', e);
     }
-  }, [profile]);
+  }, [profile, profileStorageKey]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(records));
+      localStorage.setItem(recordsStorageKey, JSON.stringify(records));
     } catch (e) {
       console.error('Failed saving records to localStorage', e);
     }
-  }, [records]);
+  }, [records, recordsStorageKey]);
 
   // Calculations for specific maintenance services
   const getLatestService = (category: ServiceCategory): ServiceRecord | null => {

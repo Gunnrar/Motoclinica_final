@@ -25,18 +25,20 @@ import {
   BookOpen,
   Activity,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Lock
 } from 'lucide-react';
 import { LaboratorySimulation, LabBenchMode } from './components/laboratory/LaboratorySimulation';
 import { AiChatbot } from './components/AiChatbot';
 import { ServiceHistoryTracker } from './components/ServiceHistoryTracker';
 import { AuthPage, UserAccount } from './components/auth/AuthPage';
+import { WorkshopAuthGuard } from './components/auth/WorkshopAuthGuard';
 import { FIX_CARDS_LIBRARY, FixCardData } from './data/fixCards';
 import { EmergencyRoadsideModal } from './components/emergency/EmergencyRoadsideModal';
 import { CostEstimator } from './components/tools/CostEstimator';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'estimator' | 'login' | 'register'>('sim');
+  const [currentTab, setCurrentTab] = useState<'home' | 'browse' | 'detail' | 'triage' | 'lab' | 'sim' | 'history' | 'estimator' | 'login' | 'register'>('home');
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState<boolean>(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
@@ -83,7 +85,46 @@ export default function App() {
 
   // User feedback simulation
   const [feedbackGiven, setFeedbackGiven] = useState<{ [id: number]: boolean }>({});
-  const [bookmarkedIds, setBookmarkedIds] = useState<number[]>([1]);
+  
+  // User-isolated bookmarks storage
+  const bookmarkStorageKey = currentUser 
+    ? `motoclinica_user_${currentUser.id}_bookmarks` 
+    : 'motoclinica_guest_bookmarks';
+
+  const [bookmarkedIds, setBookmarkedIds] = useState<number[]>(() => {
+    try {
+      const initialKey = currentUser 
+        ? `motoclinica_user_${currentUser.id}_bookmarks` 
+        : 'motoclinica_guest_bookmarks';
+      const saved = localStorage.getItem(initialKey);
+      return saved ? JSON.parse(saved) : [1];
+    } catch {
+      return [1];
+    }
+  });
+
+  // Reload isolated bookmarks when user logs in, logs out, or switches accounts
+  React.useEffect(() => {
+    try {
+      const saved = localStorage.getItem(bookmarkStorageKey);
+      if (saved) {
+        setBookmarkedIds(JSON.parse(saved));
+      } else {
+        setBookmarkedIds(currentUser ? [] : [1]);
+      }
+    } catch {
+      setBookmarkedIds(currentUser ? [] : [1]);
+    }
+  }, [bookmarkStorageKey, currentUser]);
+
+  // Synchronize bookmark changes to isolated localStorage
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(bookmarkStorageKey, JSON.stringify(bookmarkedIds));
+    } catch (e) {
+      console.error('Failed saving bookmarks to localStorage', e);
+    }
+  }, [bookmarkedIds, bookmarkStorageKey]);
 
   const activeCard = FIX_CARDS_LIBRARY.find(c => c.id === selectedCardId) || FIX_CARDS_LIBRARY[0];
 
@@ -158,8 +199,8 @@ export default function App() {
           id: 'sim',
           label: 'Workshop Simulator',
           icon: <FlaskConical className="w-4 h-4 shrink-0 text-rose-500" />,
-          badge: '3D Lab',
-          badgeStyle: 'bg-rose-50 text-rose-700 border-rose-200 font-bold',
+          badge: currentUser ? '3D Lab' : '🔒 Member',
+          badgeStyle: currentUser ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold' : 'bg-slate-100 text-slate-700 border-slate-200 font-semibold',
           isActive: currentTab === 'sim' || currentTab === 'lab',
           onClick: () => { setSimBench('3d-moto'); setCurrentTab('sim'); setIsMobileMenuOpen(false); },
         },
@@ -167,8 +208,8 @@ export default function App() {
           id: 'estimator',
           label: 'Anti-Taga Price Guide',
           icon: <Calculator className="w-4 h-4 shrink-0 text-emerald-600" />,
-          badge: '₱ Guide',
-          badgeStyle: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold',
+          badge: currentUser ? '₱ Guide' : '🔒 Member',
+          badgeStyle: currentUser ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold' : 'bg-slate-100 text-slate-700 border-slate-200 font-semibold',
           isActive: currentTab === 'estimator',
           onClick: () => { setCurrentTab('estimator'); setIsMobileMenuOpen(false); },
         },
@@ -176,8 +217,8 @@ export default function App() {
           id: 'history',
           label: 'Service Tracker',
           icon: <ClipboardList className="w-4 h-4 shrink-0 text-amber-600" />,
-          badge: 'PMS',
-          badgeStyle: 'bg-amber-50 text-amber-800 border-amber-200',
+          badge: currentUser ? 'PMS' : '🔒 Member',
+          badgeStyle: currentUser ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200 font-semibold',
           isActive: currentTab === 'history',
           onClick: () => { setCurrentTab('history'); setIsMobileMenuOpen(false); },
         },
@@ -1548,35 +1589,60 @@ export default function App() {
 
         {/* TAB: UNIFIED WORKSHOP SIMULATION & 3D LABORATORY */}
         {(currentTab === 'sim' || currentTab === 'lab') && (
-          <LaboratorySimulation
-            initialBench={simBench}
-            onOpenFixCard={(cardId) => {
-              setSelectedCardId(cardId);
-              setCurrentTab('detail');
-            }}
-          />
-        )}
-
-        {/* TAB: ANTI-TAGA FAIR-PRICE & LABOR ESTIMATOR */}
-        {currentTab === 'estimator' && (
-          <CostEstimator 
-            onOpenFixCard={(cardId) => {
-              setSelectedCardId(cardId);
-              setCurrentTab('detail');
-            }}
-          />
-        )}
-
-        {/* TAB: SERVICE HISTORY TRACKER */}
-        {currentTab === 'history' && (
-          <div>
-            <ServiceHistoryTracker 
+          !currentUser ? (
+            <WorkshopAuthGuard
+              toolName="Workshop Simulator & 3D Lab"
+              onLoginClick={() => setCurrentTab('login')}
+              onRegisterClick={() => setCurrentTab('register')}
+            />
+          ) : (
+            <LaboratorySimulation
+              initialBench={simBench}
               onOpenFixCard={(cardId) => {
                 setSelectedCardId(cardId);
                 setCurrentTab('detail');
               }}
             />
-          </div>
+          )
+        )}
+
+        {/* TAB: ANTI-TAGA FAIR-PRICE & LABOR ESTIMATOR */}
+        {currentTab === 'estimator' && (
+          !currentUser ? (
+            <WorkshopAuthGuard
+              toolName="Anti-Taga Fair-Price Guide"
+              onLoginClick={() => setCurrentTab('login')}
+              onRegisterClick={() => setCurrentTab('register')}
+            />
+          ) : (
+            <CostEstimator 
+              onOpenFixCard={(cardId) => {
+                setSelectedCardId(cardId);
+                setCurrentTab('detail');
+              }}
+            />
+          )
+        )}
+
+        {/* TAB: SERVICE HISTORY TRACKER */}
+        {currentTab === 'history' && (
+          !currentUser ? (
+            <WorkshopAuthGuard
+              toolName="Private Service History Tracker"
+              onLoginClick={() => setCurrentTab('login')}
+              onRegisterClick={() => setCurrentTab('register')}
+            />
+          ) : (
+            <div>
+              <ServiceHistoryTracker 
+                currentUser={currentUser}
+                onOpenFixCard={(cardId) => {
+                  setSelectedCardId(cardId);
+                  setCurrentTab('detail');
+                }}
+              />
+            </div>
+          )
         )}
 
         {/* TAB: LOGIN & REGISTER AUTH PAGES */}
