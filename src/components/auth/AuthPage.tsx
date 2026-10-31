@@ -19,7 +19,12 @@ import {
   Bike,
   Check,
   X,
-  ExternalLink
+  ExternalLink,
+  RotateCcw,
+  Copy,
+  Info,
+  Send,
+  Key
 } from 'lucide-react';
 
 export const GoogleIcon = () => (
@@ -156,7 +161,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [customGoogleName, setCustomGoogleName] = useState('');
   const [customGoogleScooter, setCustomGoogleScooter] = useState(SCOOTER_MODELS[0]);
   const [customGoogleSkill, setCustomGoogleSkill] = useState<'beginner' | 'intermediate' | 'advanced'>('beginner');
-  const [googleVerificationCode, setGoogleVerificationCode] = useState('742819');
+  const [googleVerificationCode, setGoogleVerificationCode] = useState('');
+  const [isEmailSent, setIsEmailSent] = useState(false);
+  const [devCodeFallback, setDevCodeFallback] = useState<string | null>(null);
+  const [resendCountdown, setResendCountdown] = useState<number>(0);
+  const [smtpStatus, setSmtpStatus] = useState<{ configured: boolean; senderEmail: string | null; notice?: string } | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [isGoogleVerifying, setIsGoogleVerifying] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [googleSuccess, setGoogleSuccess] = useState<string | null>(null);
@@ -166,6 +176,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setError(null);
     setSuccessMessage(null);
   }, [initialMode]);
+
+  // Check SMTP configuration status whenever modal is opened
+  useEffect(() => {
+    if (isGoogleModalOpen) {
+      fetch('/api/auth/smtp-status')
+        .then(res => res.json())
+        .then(data => setSmtpStatus(data))
+        .catch(() => setSmtpStatus({ configured: false, senderEmail: null }));
+    }
+  }, [isGoogleModalOpen]);
+
+  // Countdown timer for code resend
+  useEffect(() => {
+    if (resendCountdown > 0) {
+      const timer = setTimeout(() => setResendCountdown(prev => prev - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendCountdown]);
 
   const handleSelectGoogleAccount = (googleUser: UserAccount) => {
     setIsGoogleVerifying(true);
@@ -197,9 +225,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }, 850);
   };
 
-  const handleStartCustomGoogleVerification = (e: React.FormEvent) => {
+  const handleStartCustomGoogleVerification = async (e: React.FormEvent) => {
     e.preventDefault();
     setGoogleError(null);
+    setGoogleSuccess(null);
 
     const emailClean = customGmail.trim().toLowerCase();
     const nameClean = customGoogleName.trim();
@@ -215,27 +244,97 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
 
     setIsGoogleVerifying(true);
-    setGoogleSuccess('Requesting cryptographic token from Google Identity OAuth 2.0...');
+    setGoogleSuccess('Connecting to Gmail SMTP server & dispatching verification code...');
 
-    setTimeout(() => {
-      setIsGoogleVerifying(false);
-      setGoogleSuccess(null);
+    try {
+      const res = await fetch('/api/auth/send-verification-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailClean, name: nameClean }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to dispatch verification code');
+      }
+
+      setIsEmailSent(Boolean(data.sentToEmail));
+      setDevCodeFallback(data.devCode || null);
+      setGoogleVerificationCode('');
       setGoogleStep('verify');
-    }, 700);
+      setResendCountdown(60);
+
+      if (data.sentToEmail) {
+        setGoogleSuccess(`✓ Verification code sent to ${emailClean}! Check your inbox and spam folder.`);
+      } else {
+        setGoogleSuccess(null);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error sending verification code';
+      setGoogleError(msg);
+    } finally {
+      setIsGoogleVerifying(false);
+    }
   };
 
-  const handleCompleteGoogleVerification = () => {
-    if (!googleVerificationCode || googleVerificationCode.length < 6) {
+  const handleResendCode = async () => {
+    if (resendCountdown > 0 || isGoogleVerifying) return;
+    const emailClean = customGmail.trim().toLowerCase();
+    const nameClean = customGoogleName.trim();
+
+    setIsGoogleVerifying(true);
+    setGoogleError(null);
+    setGoogleSuccess('Dispatching new 6-digit code to Gmail...');
+
+    try {
+      const res = await fetch('/api/auth/send-verification-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailClean, name: nameClean }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to resend code');
+
+      setIsEmailSent(Boolean(data.sentToEmail));
+      setDevCodeFallback(data.devCode || null);
+      setResendCountdown(60);
+      setGoogleVerificationCode('');
+      setGoogleSuccess(data.sentToEmail ? `✓ New code dispatched to ${emailClean}!` : 'New code generated.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to resend';
+      setGoogleError(msg);
+    } finally {
+      setIsGoogleVerifying(false);
+    }
+  };
+
+  const handleCompleteGoogleVerification = async () => {
+    const codeClean = googleVerificationCode.trim().replace(/\s+/g, '');
+    if (!codeClean || codeClean.length !== 6) {
       setGoogleError('Please provide the 6-digit verification code sent to your Gmail inbox.');
       return;
     }
 
     setIsGoogleVerifying(true);
-    setGoogleSuccess('Verifying Gmail ownership token & generating cryptographic signature...');
+    setGoogleError(null);
+    setGoogleSuccess('Verifying Gmail ownership token & signature...');
 
-    setTimeout(() => {
-      const users = getRegisteredUsers();
+    try {
       const emailClean = customGmail.trim().toLowerCase();
+      const res = await fetch('/api/auth/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailClean, code: codeClean }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Invalid verification code');
+      }
+
+      const users = getRegisteredUsers();
       let existingUser = users.find(u => u.email.toLowerCase() === emailClean);
 
       const verifiedUser: UserAccount = existingUser ? {
@@ -257,15 +356,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       if (!existingUser) {
         localStorage.setItem('motoclinica_registered_users', JSON.stringify([...users, verifiedUser]));
+      } else {
+        const updated = users.map(u => u.email.toLowerCase() === emailClean ? verifiedUser : u);
+        localStorage.setItem('motoclinica_registered_users', JSON.stringify(updated));
       }
 
-      setGoogleSuccess(`✓ Gmail Verified (${emailClean}) via Google OAuth! Welcome.`);
+      setGoogleSuccess(`✓ Gmail Verified (${emailClean}) via Google Identity! Welcome.`);
       setTimeout(() => {
         setIsGoogleVerifying(false);
         setIsGoogleModalOpen(false);
         onLoginSuccess(verifiedUser);
       }, 700);
-    }, 850);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Verification failed';
+      setGoogleError(msg);
+      setIsGoogleVerifying(false);
+    }
   };
 
   // Load registered users from localStorage or initialize defaults
@@ -1063,6 +1169,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               {/* Step 2: Custom Gmail Input */}
               {!isGoogleVerifying && googleStep === 'custom' && (
                 <form onSubmit={handleStartCustomGoogleVerification} className="space-y-3.5">
+                  {smtpStatus?.configured ? (
+                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs text-emerald-800">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span><strong>Gmail SMTP Active:</strong> Codes will be sent directly to your Gmail inbox via <code className="font-mono text-[11px] font-bold">{smtpStatus.senderEmail}</code>.</span>
+                    </div>
+                  ) : (
+                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
+                      <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold">Real Gmail Delivery Notice:</span>
+                        <p className="mt-0.5 text-[11px] text-amber-700 leading-relaxed">
+                          To receive real emails in your personal Gmail inbox, set <code className="bg-amber-100 font-mono px-1 rounded">GMAIL_USER</code> and <code className="bg-amber-100 font-mono px-1 rounded">GMAIL_APP_PASSWORD</code> in your <code className="bg-amber-100 font-mono px-1 rounded">.env</code> file. (Dev fallback testing is currently active).
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       Full Name (from Google Profile)
@@ -1132,10 +1255,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      disabled={isGoogleVerifying}
+                      className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <span>Proceed to Gmail Verification</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>Send 6-Digit Code to Gmail</span>
+                      <Send className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </form>
@@ -1144,47 +1268,103 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               {/* Step 3: Google 6-digit Verification Code */}
               {!isGoogleVerifying && googleStep === 'verify' && (
                 <div className="space-y-4 text-center">
-                  <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto">
+                  <div className={`w-12 h-12 ${isEmailSent ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'} rounded-full flex items-center justify-center mx-auto`}>
                     <Mail className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Check your Gmail Inbox</h4>
-                    <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                      A 6-digit Google verification code has been dispatched to <strong className="text-slate-800">{customGmail}</strong>.
-                    </p>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      {isEmailSent ? 'Check your Gmail Inbox' : 'Enter 6-Digit Verification Code'}
+                    </h4>
+                    {isEmailSent ? (
+                      <p className="text-xs text-slate-600 mt-1 max-w-xs mx-auto">
+                        A real 6-digit verification code has been dispatched to <strong className="text-slate-900">{customGmail}</strong>.
+                        <br />
+                        <span className="text-[11px] text-slate-500 mt-0.5 block">
+                          Check your Primary inbox (and Spam/Junk folder if not visible).
+                        </span>
+                      </p>
+                    ) : (
+                      <div className="mt-2 text-left bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                        <div className="font-bold flex items-center gap-1.5 mb-1">
+                          <Info className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>Gmail SMTP Setup Instructions</span>
+                        </div>
+                        <p className="text-[11px] text-amber-800 leading-relaxed">
+                          Your server does not have a Gmail App Password configured in <code className="bg-amber-100 font-mono px-1 rounded">.env</code> yet. To receive emails in your real inbox:
+                        </p>
+                        <ol className="list-decimal list-inside text-[11px] text-amber-800 mt-1 space-y-0.5 pl-1">
+                          <li>Go to <span className="font-semibold">Google Account &rarr; Security</span> and enable 2-Step Verification.</li>
+                          <li>Visit <span className="font-semibold">myaccount.google.com/apppasswords</span> and create an App Password.</li>
+                          <li>Add <code className="bg-amber-100 font-mono px-1 rounded">GMAIL_USER="your-email@gmail.com"</code> and <code className="bg-amber-100 font-mono px-1 rounded">GMAIL_APP_PASSWORD="xxxx"</code> in your <code className="bg-amber-100 font-mono px-1 rounded">.env</code> file.</li>
+                        </ol>
+                        {devCodeFallback && (
+                          <div className="mt-2 pt-2 border-t border-amber-200 flex items-center justify-between bg-white/70 p-1.5 rounded-lg">
+                            <span className="text-[11px] font-semibold text-slate-700">Dev Fallback Code: <strong className="font-mono text-blue-700 font-bold">{devCodeFallback}</strong></span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGoogleVerificationCode(devCodeFallback);
+                                setCopiedCode(true);
+                                setTimeout(() => setCopiedCode(false), 2000);
+                              }}
+                              className="text-[10px] font-bold bg-amber-200 hover:bg-amber-300 text-amber-900 px-2 py-0.5 rounded cursor-pointer"
+                            >
+                              {copiedCode ? '✓ Pasted!' : 'Paste to Input'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="max-w-xs mx-auto">
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                      Google Verification Code
+                      6-Digit Verification Code
                     </label>
                     <input
                       type="text"
                       maxLength={6}
                       value={googleVerificationCode}
-                      onChange={(e) => setGoogleVerificationCode(e.target.value)}
-                      placeholder="6-digit code"
-                      className="w-full bg-slate-50 border-2 border-blue-400 rounded-xl py-2.5 text-center font-mono font-bold text-lg tracking-widest text-slate-900 focus:bg-white focus:outline-none"
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9]/g, '');
+                        setGoogleVerificationCode(val);
+                      }}
+                      placeholder="e.g. 123456"
+                      autoFocus
+                      className="w-full bg-slate-50 border-2 border-blue-400 rounded-xl py-2.5 text-center font-mono font-bold text-xl tracking-widest text-slate-900 focus:bg-white focus:outline-none"
                     />
                   </div>
 
-                  <div className="space-y-2 pt-2">
+                  <div className="space-y-2 pt-1">
                     <button
                       type="button"
                       onClick={handleCompleteGoogleVerification}
-                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      disabled={googleVerificationCode.length !== 6 || isGoogleVerifying}
+                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Check className="w-4 h-4" />
                       <span>Confirm & Verify Gmail Account</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setGoogleStep('choose')}
-                      className="text-xs text-slate-500 hover:text-slate-700 underline block mx-auto cursor-pointer"
-                    >
-                      Choose a different Google account
-                    </button>
+                    <div className="flex items-center justify-between text-xs pt-1 px-1">
+                      <button
+                        type="button"
+                        onClick={handleResendCode}
+                        disabled={resendCountdown > 0 || isGoogleVerifying}
+                        className="text-blue-600 hover:text-blue-800 disabled:text-slate-400 font-semibold cursor-pointer disabled:cursor-not-allowed flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>{resendCountdown > 0 ? `Resend code (${resendCountdown}s)` : 'Resend code'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setGoogleStep('choose')}
+                        className="text-slate-500 hover:text-slate-700 underline cursor-pointer"
+                      >
+                        Change account
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

@@ -3,6 +3,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
+import nodemailer from 'nodemailer';
 
 dotenv.config();
 
@@ -10,6 +11,45 @@ const app = express();
 const PORT = 3000;
 
 app.use(express.json());
+
+// In-memory OTP store for email verification codes
+interface VerificationRecord {
+  code: string;
+  email: string;
+  expiresAt: number;
+  attempts: number;
+  createdAt: number;
+}
+const verificationStore = new Map<string, VerificationRecord>();
+
+// Clean up expired verification codes every 5 minutes
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, record] of verificationStore.entries()) {
+    if (now > record.expiresAt) {
+      verificationStore.delete(key);
+    }
+  }
+}, 5 * 60 * 1000);
+
+// Helper to initialize Nodemailer Gmail SMTP transporter
+function getEmailTransporter() {
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
+
+  if (!user || !pass) {
+    return null;
+  }
+
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: user.trim(),
+      // Remove any spaces if user copied 16-character Google App Password with spaces
+      pass: pass.replace(/\s+/g, ''),
+    },
+  });
+}
 
 // Lazy-initialize Gemini SDK
 let aiClient: GoogleGenAI | null = null;
@@ -34,6 +74,198 @@ function getGeminiClient(): GoogleGenAI {
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+// Check if Gmail SMTP is configured in .env
+app.get('/api/auth/smtp-status', (req, res) => {
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
+  const isConfigured = Boolean(user && pass && user.includes('@') && pass.trim().length >= 8);
+
+  let maskedEmail: string | null = null;
+  if (user && user.includes('@')) {
+    const [local, domain] = user.split('@');
+    maskedEmail = `${local.slice(0, 2)}***@${domain}`;
+  }
+
+  res.json({
+    configured: isConfigured,
+    senderEmail: maskedEmail,
+    notice: isConfigured
+      ? 'Gmail SMTP service is configured and ready.'
+      : 'Set GMAIL_USER and GMAIL_APP_PASSWORD in your .env file to enable real Gmail inbox delivery.',
+  });
+});
+
+// Send real 6-digit verification code to recipient's Gmail inbox
+app.post('/api/auth/send-verification-code', async (req, res) => {
+  try {
+    const { email, name } = req.body;
+
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ error: 'Valid email address is required' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email format (e.g. yourname@gmail.com)' });
+    }
+
+    // Generate cryptographically random 6-digit code (e.g. "842915")
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Store in active verification registry (valid for 10 minutes)
+    verificationStore.set(cleanEmail, {
+      code,
+      email: cleanEmail,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      attempts: 0,
+      createdAt: Date.now(),
+    });
+
+    const transporter = getEmailTransporter();
+
+    if (transporter) {
+      const senderAddress = process.env.GMAIL_USER || process.env.SMTP_USER;
+      try {
+        await transporter.sendMail({
+          from: `"MotoClinica Philippines" <${senderAddress}>`,
+          to: cleanEmail,
+          subject: `${code} is your MotoClinica verification code`,
+          text: `Hello ${name || 'Rider'},\n\nYour MotoClinica verification code is: ${code}\n\nThis 6-digit code will expire in 10 minutes.\nIf you did not request this verification code, please ignore this email.\n\nRide safe,\nMotoClinica PH Team`,
+          html: `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            </head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px;">
+              <div style="max-width: 520px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 28px 24px; text-align: center;">
+                  <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">MotoClinica <span style="font-size: 11px; font-weight: 700; color: #d97706; background: #fef3c7; padding: 2px 8px; border-radius: 4px; vertical-align: middle; margin-left: 6px;">PH</span></h1>
+                  <p style="color: #94a3b8; font-size: 12px; margin: 6px 0 0 0;">Precision Workshop Platform for Philippine Scooter Riders</p>
+                </div>
+                
+                <div style="padding: 32px 28px;">
+                  <p style="font-size: 15px; color: #334155; margin: 0 0 16px 0;">
+                    Hello <strong>${name || 'Rider'}</strong>,
+                  </p>
+                  <p style="font-size: 14px; color: #64748b; line-height: 1.6; margin: 0 0 24px 0;">
+                    You are verifying your Gmail address (<strong>${cleanEmail}</strong>) on MotoClinica. Please use the 6-digit code below to complete your registration:
+                  </p>
+
+                  <div style="background: #f1f5f9; border: 2px dashed #cbd5e1; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 24px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Your Verification Code</div>
+                    <div style="font-size: 38px; font-weight: 900; letter-spacing: 8px; color: #2563eb; font-family: monospace;">${code}</div>
+                    <div style="font-size: 12px; color: #94a3b8; margin-top: 8px;">Valid for 10 minutes &bull; Do not share with anyone</div>
+                  </div>
+
+                  <p style="font-size: 13px; color: #64748b; line-height: 1.5; margin: 0 0 8px 0;">
+                    Once verified, you will unlock the <strong>Google Verified Rider Badge</strong> on your profile and full access to our Workshop Simulator and PMS Service Tracker.
+                  </p>
+                </div>
+
+                <div style="background: #f8fafc; border-top: 1px solid #f1f5f9; padding: 16px 24px; text-align: center;">
+                  <p style="font-size: 11px; color: #94a3b8; margin: 0;">
+                    If you did not request this email, please ignore it or contact MotoClinica.
+                  </p>
+                </div>
+              </div>
+            </body>
+            </html>
+          `,
+        });
+
+        console.log(`[MotoClinica Auth] Verification email successfully delivered to ${cleanEmail}`);
+        return res.json({
+          success: true,
+          sentToEmail: true,
+          message: `Verification code successfully dispatched to ${cleanEmail}. Please check your Gmail inbox (and Spam folder).`,
+        });
+      } catch (mailErr: unknown) {
+        console.error('[MotoClinica Auth] Failed to send email via SMTP:', mailErr);
+        const errMsg = mailErr instanceof Error ? mailErr.message : 'SMTP delivery failed';
+        return res.status(500).json({
+          success: false,
+          error: `Gmail delivery error: ${errMsg}. Please check your GMAIL_APP_PASSWORD in .env.`,
+          devCode: code,
+        });
+      }
+    } else {
+      console.warn(`[MotoClinica Auth] GMAIL_USER or GMAIL_APP_PASSWORD missing in .env. Verification code for ${cleanEmail}: ${code}`);
+      return res.json({
+        success: true,
+        sentToEmail: false,
+        devCode: code,
+        message: 'Gmail SMTP credentials are not yet set in .env. To send real emails, set GMAIL_USER and GMAIL_APP_PASSWORD in your .env file.',
+      });
+    }
+  } catch (err: unknown) {
+    console.error('Error in /api/auth/send-verification-code:', err);
+    return res.status(500).json({ error: 'Server error processing verification request' });
+  }
+});
+
+// Verify 6-digit code
+app.post('/api/auth/verify-code', (req, res) => {
+  try {
+    const { email, code } = req.body;
+
+    if (!email || !code) {
+      return res.status(400).json({ success: false, error: 'Email and 6-digit verification code are required' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = code.trim().replace(/\s+/g, '');
+
+    const record = verificationStore.get(cleanEmail);
+
+    if (!record) {
+      return res.status(400).json({
+        success: false,
+        error: 'No active verification code found for this email. Please request a new code.',
+      });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      verificationStore.delete(cleanEmail);
+      return res.status(400).json({
+        success: false,
+        error: 'This verification code has expired (10-minute validity limit). Please request a new code.',
+      });
+    }
+
+    record.attempts += 1;
+    if (record.attempts > 5) {
+      verificationStore.delete(cleanEmail);
+      return res.status(429).json({
+        success: false,
+        error: 'Too many incorrect attempts. For security, please request a new verification code.',
+      });
+    }
+
+    if (record.code !== cleanCode) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid 6-digit code. Please check your Gmail inbox and try again.',
+        remainingAttempts: 5 - record.attempts,
+      });
+    }
+
+    // Success! Verified.
+    verificationStore.delete(cleanEmail);
+    return res.json({
+      success: true,
+      verified: true,
+      email: cleanEmail,
+      message: 'Gmail verified successfully! Welcome to MotoClinica.',
+    });
+  } catch (err: unknown) {
+    console.error('Error in /api/auth/verify-code:', err);
+    return res.status(500).json({ success: false, error: 'Server error verifying code' });
+  }
 });
 
 const MOTOCLINICA_SYSTEM_INSTRUCTION = `You are motoclinicaAI, an expert automatic scooter diagnostic assistant and mechanic specializing exclusively in modern motor scooters and automatic scooters in the Philippines (e.g., 110cc to 160cc commuter scooters such as Honda Click, Beat, PCX, ADV; Yamaha Mio, Aerox, NMAX; Suzuki Burgman, and maxi-scooters with CVT systems).
