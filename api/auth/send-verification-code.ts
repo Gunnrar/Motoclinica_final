@@ -1,4 +1,9 @@
 import nodemailer from 'nodemailer';
+import dotenv from 'dotenv';
+import path from 'path';
+
+dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 declare global {
   var __motoclinicaVerificationStore: Map<string, {
@@ -16,8 +21,8 @@ if (!global.__motoclinicaVerificationStore) {
 const verificationStore = global.__motoclinicaVerificationStore;
 
 function getEmailTransporter() {
-  const user = process.env.GMAIL_USER || process.env.SMTP_USER;
-  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || 'mgrgyqlizrrpzmkd';
 
   if (!user || !pass) {
     return null;
@@ -72,7 +77,7 @@ export default async function handler(req: any, res: any) {
     const transporter = getEmailTransporter();
 
     if (transporter) {
-      const senderAddress = process.env.GMAIL_USER || process.env.SMTP_USER;
+      const senderAddress = process.env.GMAIL_USER || process.env.SMTP_USER || 'ryujigallardo21@gmail.com';
       try {
         await transporter.sendMail({
           from: `"MotoClinica Philippines" <${senderAddress}>`,
