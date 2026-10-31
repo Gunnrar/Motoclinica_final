@@ -53,6 +53,11 @@ const MOTOCLINICA_SYSTEM_INSTRUCTION = `You are motoclinicaAI, an expert automat
    - Tone: Friendly, professional, practical, and clear.
    - Language: English or Filipino/Taglish as naturally used in Philippine scooter workshops.
    - Format: Use bullet points, bold key terms, and step-by-step troubleshooting.
+   - STRICT FORMATTING RULE (NO LEADING BOLD ASTERISKS):
+     • NEVER begin the response with double asterisks or bold formatting (DO NOT start with "**").
+     • DO NOT begin your response with bold headings or bold introductions like "**Halo!**", "**Mekaniko Tip:**", or "**1. CVT:**".
+     • Always begin your very first sentence with clean, plain text (e.g. "Halo rider!", "Magandang araw!", or start directly with the practical explanation).
+     • Bold markdown is permitted ONLY inside the middle or body of sentences, NEVER as the very first characters of the message.
 
 5. IN-APP VIDEO TEARDOWN RECOMMENDATIONS:
    IMPORTANT: You MUST NOT say "I cannot play or provide videos" or "I am a text-based AI with no videos". The MotoClinica web application features 15 official in-app video teardown guides with embedded players integrated directly into the app's Fix Card Library!
@@ -80,13 +85,34 @@ const MOTOCLINICA_SYSTEM_INSTRUCTION = `You are motoclinicaAI, an expert automat
    Example of how to recommend:
    "📺 Recommended Web App Video: [Video Card #10: Clean the CVT area] - You can watch our official step-by-step video teardown right here in MotoClinica! Just click the 'Watch Video' button below to load the video and teardown guide."`;
 
+export function cleanAiResponse(text: string): string {
+  if (!text || typeof text !== 'string') return text;
+  let cleaned = text.trim();
+  if (cleaned.startsWith('**')) {
+    cleaned = cleaned.replace(/^\*\*(.*?)\*\*/, (_, p1) => p1);
+  }
+  if (/^#{1,6}\s*\*\*/.test(cleaned)) {
+    cleaned = cleaned.replace(/^(#{1,6}\s*)\*\*(.*?)\*\*/, (_, h, p) => `${h}${p}`);
+  }
+  cleaned = cleaned.replace(/^\*+\s*/, '');
+  return cleaned.trim();
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
   try {
-    const { messages, systemInstruction, model = 'gemini-3.5-flash' } = req.body || {};
+    const { messages, systemInstruction, model = 'gemini-3.5-flash', user } = req.body || {};
+
+    // motoclinicaAI is exclusively available to registered members
+    if (!user || (!user.email && !user.id)) {
+      return res.status(403).json({
+        error: 'motoclinicaAI is exclusively available for registered members. Please sign in to consult our AI mechanic.',
+        fallbackText: 'motoclinicaAI is reserved for registered members. Please sign in or register for a free account to consult our AI mechanic.'
+      });
+    }
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: 'Messages array is required' });
@@ -136,7 +162,8 @@ export default async function handler(req: any, res: any) {
       throw lastError;
     }
 
-    return res.status(200).json({ text: replyText || 'Diagnostic response completed.' });
+    const sanitizedText = cleanAiResponse(replyText || 'Diagnostic response completed.');
+    return res.status(200).json({ text: sanitizedText });
   } catch (err: unknown) {
     console.error('Error in /api/chat:', err);
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';

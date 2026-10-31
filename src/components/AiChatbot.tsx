@@ -14,9 +14,11 @@ import {
   Play, 
   Video, 
   ArrowRight, 
-  ExternalLink 
+  ExternalLink,
+  Lock
 } from 'lucide-react';
 import { FIX_CARDS_LIBRARY, FixCardData } from '../data/fixCards';
+import { UserAccount } from './auth/AuthPage';
 
 export interface ChatMessage {
   id: string;
@@ -26,6 +28,8 @@ export interface ChatMessage {
 }
 
 export interface AiChatbotProps {
+  currentUser?: UserAccount | null;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
   onNavigateToCard?: (cardId: number, mediaFormat?: 'video' | 'photo') => void;
 }
 
@@ -63,6 +67,11 @@ const SYSTEM_INSTRUCTION = `You are motoclinicaAI, an expert automatic scooter d
    - Tone: Friendly, professional, practical, and clear.
    - Language: English or Filipino/Taglish as naturally used in Philippine scooter workshops.
    - Format: Use bullet points, bold key terms, and step-by-step troubleshooting.
+   - STRICT FORMATTING RULE (NO LEADING BOLD ASTERISKS):
+     • NEVER begin the response with double asterisks or bold formatting (DO NOT start with "**").
+     • DO NOT begin your response with bold headings or bold introductions like "**Halo!**", "**Mekaniko Tip:**", or "**1. CVT:**".
+     • Always begin your very first sentence with clean, plain text (e.g. "Halo rider!", "Magandang araw!", or start directly with the practical explanation).
+     • Bold markdown is permitted ONLY inside the middle or body of sentences, NEVER as the very first characters of the message.
 
 5. IN-APP VIDEO TEARDOWN RECOMMENDATIONS:
    IMPORTANT: You MUST NOT say "I cannot play or provide videos" or "I am a text-based AI with no videos". The MotoClinica web application features 15 official in-app video teardown guides with embedded players integrated directly into the app's Fix Card Library!
@@ -89,6 +98,19 @@ const SYSTEM_INSTRUCTION = `You are motoclinicaAI, an expert automatic scooter d
 
    Example of how to recommend:
    "📺 Recommended Web App Video: [Video Card #10: Clean the CVT area] - You can watch our official step-by-step video teardown right here in MotoClinica! Just click the 'Watch Video' button below to load the video and teardown guide."`;
+
+export function cleanAiResponse(text: string): string {
+  if (!text || typeof text !== 'string') return text;
+  let cleaned = text.trim();
+  if (cleaned.startsWith('**')) {
+    cleaned = cleaned.replace(/^\*\*(.*?)\*\*/, (_, p1) => p1);
+  }
+  if (/^#{1,6}\s*\*\*/.test(cleaned)) {
+    cleaned = cleaned.replace(/^(#{1,6}\s*)\*\*(.*?)\*\*/, (_, h, p) => `${h}${p}`);
+  }
+  cleaned = cleaned.replace(/^\*+\s*/, '');
+  return cleaned.trim();
+}
 
 const PROMPT_SUGGESTIONS = [
   'Palyado sa arangkada (CVT dragging)',
@@ -125,7 +147,11 @@ function extractRecommendedCards(content: string): FixCardData[] {
   return cards;
 }
 
-export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
+export const AiChatbot: React.FC<AiChatbotProps> = ({ 
+  currentUser,
+  onOpenAuth,
+  onNavigateToCard 
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -148,11 +174,18 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
-      setTimeout(() => inputRef.current?.focus(), 150);
+      if (currentUser) {
+        setTimeout(() => inputRef.current?.focus(), 150);
+      }
     }
-  }, [isOpen, messages]);
+  }, [isOpen, messages, currentUser]);
 
   const handleSendMessage = async (textToSend?: string) => {
+    if (!currentUser) {
+      onOpenAuth?.('login');
+      return;
+    }
+
     const text = (textToSend || inputMessage).trim();
     if (!text || isLoading) return;
 
@@ -181,6 +214,12 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
           })),
           systemInstruction: SYSTEM_INSTRUCTION,
           model: 'gemini-3.5-flash',
+          user: {
+            id: currentUser.id,
+            email: currentUser.email,
+            name: currentUser.name,
+            role: currentUser.role,
+          },
         }),
       });
 
@@ -190,10 +229,12 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
       }
 
       const data = await response.json();
+      const sanitizedResponse = cleanAiResponse(data.text) || 'Diagnostic response completed.';
+
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
-        content: data.text || 'Diagnostic response completed.',
+        content: sanitizedResponse,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -248,9 +289,15 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
               <div>
                 <div className="flex items-center gap-1.5">
                   <h3 className="text-sm font-bold text-white tracking-tight">motoclinicaAI</h3>
-                  <span className="text-[10px] font-semibold bg-rose-950/80 text-rose-300 border border-rose-800/60 px-1.5 py-0.2 rounded flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-rose-400" /> Scooters Only
-                  </span>
+                  {currentUser ? (
+                    <span className="text-[10px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 px-1.5 py-0.2 rounded flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3 text-emerald-400" /> Member Active
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/60 px-1.5 py-0.2 rounded flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-amber-400" /> Member Only
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-400">
                   Automatic Scooter Mechanic & CVT Specialist
@@ -289,7 +336,13 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
             {PROMPT_SUGGESTIONS.map((chip, idx) => (
               <button
                 key={idx}
-                onClick={() => handleSendMessage(chip)}
+                onClick={() => {
+                  if (!currentUser) {
+                    onOpenAuth?.('login');
+                  } else {
+                    handleSendMessage(chip);
+                  }
+                }}
                 disabled={isLoading}
                 className="text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-2.5 py-1 rounded-full whitespace-nowrap border border-slate-700/60 transition-colors cursor-pointer disabled:opacity-50"
               >
@@ -385,6 +438,44 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
               );
             })}
 
+            {/* Member Lock Callout Banner for Guest Users */}
+            {!currentUser && (
+              <div className="p-4 bg-gradient-to-b from-slate-950 to-slate-900 border border-amber-500/40 rounded-2xl text-center space-y-3 my-2 shadow-xl">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">Member-Exclusive AI Mechanic</h4>
+                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                    motoclinicaAI diagnostic consultations are reserved exclusively for registered riders. Sign in or create a free rider account to consult our AI about your scooter.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      onOpenAuth?.('login');
+                    }}
+                    className="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <span>Sign In</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      onOpenAuth?.('register');
+                    }}
+                    className="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition-all cursor-pointer"
+                  >
+                    Create Free Account
+                  </button>
+                </div>
+              </div>
+            )}
+
             {isLoading && (
               <div className="flex gap-2.5 items-center text-slate-400 text-xs py-1">
                 <div className="w-7 h-7 rounded-lg bg-rose-600/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
@@ -399,34 +490,53 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Form */}
-          <div className="p-3 bg-slate-950 border-t border-slate-800">
-            <div className="relative flex items-center">
-              <input
-                ref={inputRef}
-                type="text"
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask motoclinicaAI about scooters, CVT, belts, engine oils..."
-                disabled={isLoading}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 pr-11 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 transition-colors disabled:opacity-60"
-              />
+          {/* Input Form or Member Lock Bar */}
+          {currentUser ? (
+            <div className="p-3 bg-slate-950 border-t border-slate-800">
+              <div className="relative flex items-center">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Ask motoclinicaAI about scooters, CVT, belts, engine oils..."
+                  disabled={isLoading}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 pr-11 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 transition-colors disabled:opacity-60"
+                />
+                <button
+                  onClick={() => handleSendMessage()}
+                  disabled={!inputMessage.trim() || isLoading}
+                  className="absolute right-1.5 p-2 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-600 text-white rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed"
+                  title="Send Message"
+                  aria-label="Send Message"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500 px-1">
+                <span>motoclinicaAI • Rider: {currentUser.name}</span>
+                <span>Press Enter to send</span>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-slate-400 min-w-0">
+                <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="text-[11px] truncate">Members-only feature. Sign in to chat.</span>
+              </div>
               <button
-                onClick={() => handleSendMessage()}
-                disabled={!inputMessage.trim() || isLoading}
-                className="absolute right-1.5 p-2 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-600 text-white rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed"
-                title="Send Message"
-                aria-label="Send Message"
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenAuth?.('login');
+                }}
+                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shadow-sm"
               >
-                <Send className="w-3.5 h-3.5" />
+                Sign In
               </button>
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500 px-1">
-              <span>motoclinicaAI • Automatic Scooter Specialist</span>
-              <span>Press Enter to send</span>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -440,11 +550,14 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
               ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600 shadow-slate-900/60'
               : 'bg-slate-900 hover:bg-slate-800 text-white border-rose-500 shadow-rose-950/50 hover:scale-105 active:scale-95'
           }`}
-          title={isOpen ? 'Close motoclinicaAI' : 'Open motoclinicaAI (Scooter Specialist)'}
+          title={isOpen ? 'Close motoclinicaAI' : (currentUser ? 'Open motoclinicaAI (Scooter Specialist)' : 'motoclinicaAI (Members Only)')}
           aria-label={isOpen ? 'Close motoclinicaAI' : 'Open motoclinicaAI'}
         >
           {/* Small Box Badge */}
-          <span className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white text-[9px] font-black px-1 py-0.2 rounded uppercase tracking-wider shadow-sm">
+          <span className={`absolute -top-1.5 -right-1.5 text-white text-[9px] font-black px-1 py-0.2 rounded uppercase tracking-wider shadow-sm flex items-center gap-0.5 ${
+            currentUser ? 'bg-rose-600' : 'bg-amber-600'
+          }`}>
+            {!currentUser && <Lock className="w-2 h-2 inline" />}
             AI
           </span>
 
@@ -457,7 +570,7 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({ onNavigateToCard }) => {
           {/* Hover Tooltip for desktop */}
           {!isOpen && (
             <span className="absolute right-14 bg-slate-900 text-slate-200 text-xs font-semibold px-2.5 py-1 rounded-md border border-slate-700 whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-lg">
-              Ask motoclinicaAI
+              {currentUser ? 'Ask motoclinicaAI' : 'motoclinicaAI (Members Only)'}
             </span>
           )}
         </button>

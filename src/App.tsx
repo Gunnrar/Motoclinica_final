@@ -1744,6 +1744,8 @@ export default function App() {
 
       {/* Small box AI button at bottom-right & motoclinicaAI Chatbot with video recommendation navigation */}
       <AiChatbot 
+        currentUser={currentUser}
+        onOpenAuth={(mode?: 'login' | 'register') => setCurrentTab(mode || 'login')}
         onNavigateToCard={handleNavigateToCard}
       />
     </div>
