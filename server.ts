@@ -12,6 +12,14 @@ const PORT = 3000;
 
 app.use(express.json());
 
+// Gracefully handle malformed JSON payloads with a clean JSON error response
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err instanceof SyntaxError && 'status' in err && (err as any).status === 400) {
+    return res.status(400).json({ error: 'Invalid JSON payload received' });
+  }
+  next(err);
+});
+
 // In-memory OTP store for email verification codes
 interface VerificationRecord {
   code: string;

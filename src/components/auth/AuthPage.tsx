@@ -245,6 +245,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     setIsGoogleVerifying(true);
     setGoogleSuccess('Connecting to Gmail SMTP server & dispatching verification code...');
+    setGoogleError(null);
 
     try {
       const res = await fetch('/api/auth/send-verification-code', {
@@ -253,10 +254,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         body: JSON.stringify({ email: emailClean, name: nameClean }),
       });
 
-      const data = await res.json();
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Server response was not valid JSON. Please ensure the backend server is running and try again.');
+      }
 
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to dispatch verification code');
+        throw new Error(data?.error || 'Failed to dispatch verification code');
       }
 
       setIsEmailSent(Boolean(data.sentToEmail));
@@ -271,6 +277,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         setGoogleSuccess(null);
       }
     } catch (err: unknown) {
+      setGoogleSuccess(null);
       const msg = err instanceof Error ? err.message : 'Error sending verification code';
       setGoogleError(msg);
     } finally {
@@ -293,8 +300,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: emailClean, name: nameClean }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to resend code');
+
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Server connection was interrupted. Please try again.');
+      }
+
+      if (!res.ok) throw new Error(data?.error || 'Failed to resend code');
 
       setIsEmailSent(Boolean(data.sentToEmail));
       setDevCodeFallback(data.devCode || null);
@@ -302,6 +316,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       setGoogleVerificationCode('');
       setGoogleSuccess(data.sentToEmail ? `✓ New code dispatched to ${emailClean}!` : 'New code generated.');
     } catch (err: unknown) {
+      setGoogleSuccess(null);
       const msg = err instanceof Error ? err.message : 'Failed to resend';
       setGoogleError(msg);
     } finally {
@@ -328,10 +343,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         body: JSON.stringify({ email: emailClean, code: codeClean }),
       });
 
-      const data = await res.json();
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Invalid response from verification server.');
+      }
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Invalid verification code');
+        throw new Error(data?.error || 'Invalid verification code');
       }
 
       const users = getRegisteredUsers();
